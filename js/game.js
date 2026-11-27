@@ -256,8 +256,20 @@
     G = { cfg, name, rounds: buildRounds(cfg), i: 0, score: 0, results: [], phase: "idle", guess: null, markers: [] };
     $("#start").hidden = true;
     $("#end").hidden = true;
+    $("#lobby").hidden = true;
     $("#hud").hidden = false;
     $("#hudTotal").textContent = G.rounds.length;
+    $("#hudOpp").hidden = !cfg.duel;
+    if (cfg.duel) {
+      G.duel = { opp: {}, oppScore: 0, pending: null, unsub: null, waitTimer: null };
+      $("#hudOppName").textContent = cfg.duel.oppName;
+      $("#hudOppScore").textContent = "0";
+      G.duel.unsub = Cloud().watchAnswers(cfg.duel.code, (rows) => {
+        const me = Cloud().uid;
+        rows.forEach((r) => { if (r.uid !== me) G.duel.opp[r.i] = r; });
+        tryDuelReveal();
+      }, () => duelError("Tappade kontakten med rummet."));
+    }
     nextRound();
   }
   $("#btnStart").addEventListener("click", startGame);
@@ -284,17 +296,19 @@
 
     const panel = $("#panel");
     panel.hidden = false;
+    const timerHtml = G.cfg.duel ? `<span id="timer" class="timer">${DUEL_SECONDS} s</span>` : "";
     if (G.cfg.mode === "pin") {
-      panel.innerHTML = `<div class="q">Var ligger huvudstaden i</div><h2>${esc(p.name)}?</h2>
+      panel.innerHTML = `${timerHtml}<div class="q">Var ligger huvudstaden i</div><h2>${esc(p.name)}?</h2>
         <p class="hint">Klicka på kartan där du tror att huvudstaden ligger.</p>
         <button id="btnConfirm" class="primary" disabled>Bekräfta placering</button>`;
       $("#btnConfirm").addEventListener("click", confirmPin);
     } else {
-      panel.innerHTML = `<div class="q">Vilken stad är huvudstad i</div><h2>${esc(p.name)}?</h2>
+      panel.innerHTML = `${timerHtml}<div class="q">Vilken stad är huvudstad i</div><h2>${esc(p.name)}?</h2>
         <div class="options">${r.options.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join("")}</div>`;
       panel.querySelectorAll(".options button").forEach((b) =>
         b.addEventListener("click", () => answerChoice(b.textContent, b)));
     }
+    if (G.cfg.duel) startTimer();
   }
 
   // Klick på kartan = placera/flytta gissning
@@ -310,21 +324,30 @@
     $("#btnConfirm").disabled = false;
   });
 
-  function reveal(p, html, pts, guessLL) {
+  function reveal(p, html, pts, guessLL, opp) {
     G.phase = "reveal";
     G.score += pts;
     $("#hudScore").textContent = G.score;
+    if (opp) {
+      G.duel.oppScore += opp.pts;
+      $("#hudOppScore").textContent = G.duel.oppScore;
+    }
     const truth = [p.cLon, p.cLat];
     addMarker(pinEl("truth", p.capital), truth);
+    const oppLL = opp && typeof opp.lng === "number" && typeof opp.lat === "number" ? [opp.lng, opp.lat] : null;
+    if (oppLL) addMarker(pinEl("opp", G.cfg.duel.oppName), oppLL);
     const last = G.i === G.rounds.length - 1;
     $("#panel").innerHTML = `<div class="q">Huvudstad i ${esc(p.name)}</div><h2>${esc(p.capital)}</h2>
       <p class="res">${html}</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ""}
       <button id="btnNext" class="primary">${last ? "Se resultat" : "Nästa →"}</button>`;
     $("#btnNext").addEventListener("click", advance);
     $("#btnNext").focus();
-    if (guessLL) {
-      overlay([{ type: "Feature", properties: { kind: "link" }, geometry: { type: "LineString", coordinates: [guessLL, truth] } }]);
-      const b = new maplibregl.LngLatBounds(guessLL, guessLL).extend(truth);
+    if (guessLL || oppLL) {
+      const lines = [guessLL, oppLL].filter(Boolean).map((ll) =>
+        ({ type: "Feature", properties: { kind: "link" }, geometry: { type: "LineString", coordinates: [ll, truth] } }));
+      overlay(lines);
+      const b = new maplibregl.LngLatBounds(truth, truth);
+      [guessLL, oppLL].filter(Boolean).forEach((ll) => b.extend(ll));
       map.fitBounds(b, { padding: PAD, maxZoom: 7, duration: 800 });
     } else {
       map.easeTo({ center: truth, zoom: Math.max(map.getZoom(), 3.5), duration: 800 });
@@ -338,7 +361,14 @@
     const pts = pointsFor(d);
     G.results.push({ name: p.name, capital: p.capital, pts, km: Math.round(d) });
     const verdict = d < 50 ? "Mitt i prick!" : d < 300 ? "Mycket nära." : d < 1000 ? "Ganska nära." : "Långt ifrån.";
-    reveal(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng`, pts, G.guess);
+    settle(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng`, pts, G.guess,
+      { pts, km: Math.round(d), lng: G.guess[0], lat: G.guess[1] });
+  }
+
+  // Vanligt spel: visa facit direkt. Duell: skicka svaret och vänta på kompisen.
+  function settle(p, html, pts, guessLL, answer) {
+    if (G.cfg.duel) duelFinishRound(p, html, pts, guessLL, answer);
+    else reveal(p, html, pts, guessLL);
   }
 
   function answerChoice(text, btn) {
@@ -346,6 +376,8 @@
     const p = G.rounds[G.i].p;
     const ok = text === p.capital;
     const pts = ok ? MAX_PTS : 0;
+    G.phase = "answered";
+    clearTimer();
     G.results.push({ name: p.name, capital: p.capital, pts, ok, picked: text });
     document.querySelectorAll(".options button").forEach((b) => {
       b.disabled = true;
@@ -353,14 +385,169 @@
     });
     if (!ok) btn.classList.add("wrong");
     // visa resultat efter en kort stund så att svarsfärgerna hinner synas
-    setTimeout(() => reveal(p, ok ? `<span class="good">Rätt!</span> <b>+${pts}</b> poäng`
-      : `<span class="bad">Fel.</span> Du svarade ${esc(text)}.`, pts, null), 650);
+    setTimeout(() => settle(p, ok ? `<span class="good">Rätt!</span> <b>+${pts}</b> poäng`
+      : `<span class="bad">Fel.</span> Du svarade ${esc(text)}.`, pts, null, { pts, picked: String(text).slice(0, 40) }), 650);
   }
 
   function advance() {
     if (G.phase !== "reveal") return;
     G.i++;
     if (G.i >= G.rounds.length) finish(); else nextRound();
+  }
+
+  /* ---------- Realtidsduell ---------- */
+  const DUEL_SECONDS = 30;   // tid att svara per fråga
+  const DUEL_WAIT_MAX = 45;  // så länge väntar vi på kompisen innan man kan avsluta
+  const duelMsg = (t) => { $("#duelMsg").textContent = t || ""; };
+  const nameOrDefault = () => nameInp.value.trim().slice(0, 20) || "Spelare";
+
+  cloudReady.then(() => {
+    if (!Cloud().enabled || challenge || cloudId) return;
+    $("#duelBox").hidden = false;
+    const pre = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+    if (pre) {
+      $("#duelCode").value = pre;
+      const banner = $("#challengeBanner");
+      banner.hidden = false;
+      banner.textContent = "Du har blivit inbjuden till en duell! Skriv ditt namn och tryck på Gå med.";
+    }
+  });
+
+  $("#btnDuelCreate").addEventListener("click", async () => {
+    if (!mapReady) return;
+    const btn = $("#btnDuelCreate");
+    btn.disabled = true; duelMsg("Skapar rum…");
+    try {
+      const cfg = { seed: newSeed(), region: regionSel.value, mode, n: parseInt(roundsSel.value, 10) };
+      const name = nameOrDefault();
+      store.set("wc.name", nameInp.value.trim());
+      const code = await Cloud().createRoom(cfg, name);
+      duelMsg("");
+      openLobby(code);
+    } catch (e) {
+      console.warn(e);
+      duelMsg("Kunde inte skapa rummet. Har du publicerat de nya reglerna i Firestore?");
+    }
+    btn.disabled = false;
+  });
+
+  $("#btnDuelJoin").addEventListener("click", async () => {
+    if (!mapReady) return;
+    const code = $("#duelCode").value.trim().toUpperCase();
+    if (code.length !== 5) { duelMsg("Rumskoden har 5 tecken."); return; }
+    const btn = $("#btnDuelJoin");
+    btn.disabled = true; duelMsg("Går med…");
+    try {
+      store.set("wc.name", nameInp.value.trim());
+      const { room, role } = await Cloud().joinRoom(code, nameOrDefault());
+      duelMsg("");
+      if (role === "host" && room.status !== "playing") openLobby(code);
+      else startDuelGame(code, room, role);
+    } catch (e) {
+      console.warn(e);
+      duelMsg(e && e.message === "full" ? "Rummet är redan fullt."
+        : e && e.message === "not-found" ? "Hittade inget rum med den koden." : "Kunde inte gå med i rummet.");
+    }
+    btn.disabled = false;
+  });
+
+  function openLobby(code) {
+    $("#start").hidden = true;
+    const u = new URL(location.href);
+    u.search = ""; u.searchParams.set("room", code);
+    const link = u.toString();
+    $("#lobbyCard").innerHTML = `<h1>⚔️ Duell</h1>
+      <p class="sub">Be din kompis skriva in rumskoden – eller skicka länken.</p>
+      <div class="roomcode">${esc(code)}</div>
+      <p class="tiny" id="lobbyStatus">Väntar på att kompisen ska gå med…</p>
+      <button id="btnLobbyShare" class="primary">Skicka inbjudan</button>
+      <button id="btnLobbyCancel" class="secondary">Avbryt</button>`;
+    $("#lobby").hidden = false;
+    let unsub = () => {};
+    $("#btnLobbyCancel").addEventListener("click", () => { unsub(); location.href = location.pathname; });
+    $("#btnLobbyShare").addEventListener("click", async () => {
+      const text = `Duell i världens huvudstäder! Rumskod: ${code}`;
+      try { if (navigator.share) { await navigator.share({ title: "Världens huvudstäder", text, url: link }); return; } }
+      catch { return; }
+      try { await navigator.clipboard.writeText(`${text} ${link}`); $("#btnLobbyShare").textContent = "Länk kopierad!"; }
+      catch { window.prompt("Kopiera länken och skicka till din kompis:", link); }
+    });
+    unsub = Cloud().watchRoom(code, (room) => {
+      if (!room) return;
+      if (room.status === "playing" && room.guestUid) { unsub(); startDuelGame(code, room, "host"); }
+    }, () => { $("#lobbyStatus").textContent = "Tappade kontakten med rummet."; });
+  }
+
+  function startDuelGame(code, room, role) {
+    const oppName = (role === "host" ? room.guestName : room.hostName) || "Kompisen";
+    begin({
+      seed: String(room.seed).slice(0, 24),
+      region: REGIONS.includes(room.region) ? room.region : WORLD,
+      mode: room.mode === "choice" ? "choice" : "pin",
+      n: clamp(parseInt(room.n, 10) || 10, 5, 20),
+      from: "", score: null, cloud: null,
+      duel: { code, role, oppName: String(oppName).slice(0, 20) },
+    });
+  }
+
+  function clearTimer() { if (G && G.timer) { clearInterval(G.timer); G.timer = null; } }
+  function startTimer() {
+    clearTimer();
+    let left = DUEL_SECONDS;
+    G.timer = setInterval(() => {
+      left--;
+      const el = $("#timer");
+      if (el) { el.textContent = left + " s"; el.classList.toggle("low", left <= 5); }
+      if (left <= 0) { clearTimer(); timeUp(); }
+    }, 1000);
+  }
+  function timeUp() {
+    if (!G || G.phase !== "guess") return;
+    if (G.cfg.mode === "pin" && G.guess) { confirmPin(); return; }
+    const p = G.rounds[G.i].p;
+    G.results.push({ name: p.name, capital: p.capital, pts: 0, km: null, ok: false });
+    duelFinishRound(p, '<span class="bad">Tiden gick ut.</span> <b>+0</b> poäng', 0, null, { pts: 0 });
+  }
+
+  function duelError(msg) {
+    if (!G || G.phase === "done") return;
+    $("#panel").hidden = false;
+    $("#panel").innerHTML = `<h2>${esc(msg)}</h2><button id="btnErr" class="primary">Avsluta</button>`;
+    $("#btnErr").addEventListener("click", () => { location.href = location.pathname; });
+  }
+
+  function duelFinishRound(p, html, pts, guessLL, answer) {
+    const d = G.duel;
+    clearTimer();
+    G.phase = "wait";
+    d.pending = { p, html, pts, guessLL, i: G.i };
+    Cloud().submitAnswer(G.cfg.duel.code, G.i, answer).catch((e) => {
+      console.warn(e);
+      duelError("Kunde inte skicka ditt svar.");
+    });
+    $("#panel").innerHTML = `<div class="q">Svar skickat ✓</div><h2>Väntar på ${esc(G.cfg.duel.oppName)}…</h2>
+      <p class="hint">Facit visas när ni båda har svarat.</p><div id="waitExtra"></div>`;
+    clearTimeout(d.waitTimer);
+    d.waitTimer = setTimeout(() => {
+      const el = $("#waitExtra");
+      if (!el || G.phase !== "wait") return;
+      el.innerHTML = '<button id="btnAbandon" class="secondary">Kompisen svarar inte – avsluta duellen</button>';
+      $("#btnAbandon").addEventListener("click", () => { G.abandoned = true; finish(); });
+    }, DUEL_WAIT_MAX * 1000);
+    tryDuelReveal();
+  }
+
+  function tryDuelReveal() {
+    const d = G && G.duel;
+    if (!d || !d.pending || G.phase !== "wait") return;
+    const opp = d.opp[d.pending.i];
+    if (!opp) return;
+    const pd = d.pending;
+    d.pending = null;
+    clearTimeout(d.waitTimer);
+    if (G.results[pd.i]) G.results[pd.i].opp = opp.pts;
+    const oppLine = `<br>${esc(G.cfg.duel.oppName)}: <b>+${Number(opp.pts) || 0}</b> poäng`;
+    reveal(pd.p, pd.html + oppLine, pd.pts, pd.guessLL, { ...opp, pts: Number(opp.pts) || 0 });
   }
 
   /* ---------- Slutskärm ---------- */
@@ -430,6 +617,9 @@
 
   function finish() {
     G.phase = "done";
+    clearTimer();
+    if (G.duel) { clearTimeout(G.duel.waitTimer); if (G.duel.unsub) G.duel.unsub(); }
+    $("#hudOpp").hidden = true;
     clearMarkers();
     setTarget("");
     $("#panel").hidden = true;
@@ -445,15 +635,22 @@
     if (isBest) store.set(key, String(G.score));
 
     let vs = "";
-    if (G.cfg.score != null) {
+    if (G.cfg.duel) {
+      const o = G.duel.oppScore, who = esc(G.cfg.duel.oppName);
+      vs = G.abandoned ? `<div class="vs">⚠️ Duellen avbröts – ${who} svarade inte. Du: ${G.score}, ${who}: ${o}.</div>`
+        : G.score > o ? `<div class="vs">🏆 Du vann duellen mot ${who}! (${G.score} mot ${o})</div>`
+        : G.score === o ? `<div class="vs">🤝 Oavgjort mot ${who} (${G.score} poäng).</div>`
+        : `<div class="vs">😅 ${who} vann med ${o} mot dina ${G.score}. Revansch?</div>`;
+    } else if (G.cfg.score != null) {
       const who = G.cfg.from || "din kompis";
       vs = G.score > G.cfg.score ? `<div class="vs">🎉 Du vann mot ${esc(who)}! (${G.score} mot ${G.cfg.score})</div>`
         : G.score === G.cfg.score ? `<div class="vs">🤝 Oavgjort mot ${esc(who)} (${G.score} poäng).</div>`
         : `<div class="vs">😅 ${esc(who)} vann med ${G.cfg.score} mot dina ${G.score}. Dags för revansch?</div>`;
     }
     const rows = G.results.map((r) => {
-      const detail = G.cfg.mode === "pin" ? `${r.km.toLocaleString("sv-SE")} km` : r.ok ? "✓" : "✗";
-      return `<li><span>${esc(r.name)} – ${esc(r.capital)}</span><span>${detail}</span><span class="pts">${r.pts}</span></li>`;
+      const detail = G.cfg.mode === "pin" ? (r.km == null ? "–" : `${r.km.toLocaleString("sv-SE")} km`) : r.ok ? "✓" : "✗";
+      const opp = G.cfg.duel ? `<span class="opp">${r.opp ?? "–"}</span>` : "";
+      return `<li><span>${esc(r.name)} – ${esc(r.capital)}</span><span>${detail}</span><span class="pts">${r.pts}</span>${opp}</li>`;
     }).join("");
 
     $("#endCard").innerHTML = `<h1>${esc(rank)}</h1>
@@ -464,8 +661,11 @@
       <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
       <button id="btnAgain" class="secondary">Spela igen</button>`;
     $("#end").hidden = false;
-    if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;
-    syncCloud();
+    if (G.cfg.duel) { $("#btnShare").hidden = true; $("#boardNote").hidden = true; }
+    else {
+      if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;
+      syncCloud();
+    }
     $("#btnAgain").addEventListener("click", () => {
       // starta nytt spel utan utmaningsparametrar
       location.href = location.pathname;

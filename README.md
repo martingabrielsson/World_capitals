@@ -39,9 +39,16 @@ Datamodell: `challenges/{id}` (seed, område, läge, antal) med `results/{uid}`,
 Resultat kan bara skapas (aldrig ändras), en per spelare. Poängen valideras mot max, men eftersom poängen
 räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en kompisapp.
 
+## Realtidsduell
+Skapa ett rum (startskärmen → **Duell i realtid**), skicka rumskoden eller länken (`?room=KOD`) till en kompis.
+Båda spelar samma frågor samtidigt. Varje fråga har 30 sekunders gräns. När båda har svarat visas facit
+med bådas placeringar och poäng. Datamodell: `rooms/{kod}` med `answers/{uid}_{runda}`.
+**Kräver att du publicerar uppdaterade `firestore.rules`** (Firestore → Rules → Publish).
+
 ## Roadmap
 1. ✅ MVP: kartläge, flervalsläge, seed-utmaningar
 2. ✅ Firebase: anonym inloggning, sparade utmaningar, live-ställning, dagens utmaning
-3. Realtidsduell (rum med kod), repetition av missade länder, fler lägen
+3. ✅ Realtidsduell (rum med kod, 30 s per fråga)
+4. Repetition av missade länder, fler lägen
 
 Kartdata: Natural Earth. Kartbibliotek: MapLibre GL JS (BSD-3).

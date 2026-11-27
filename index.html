@@ -16,6 +16,7 @@
     <span>Runda <b id="hudRound">1</b>/<span id="hudTotal">10</span></span>
     <span class="grow"></span>
     <span>Poäng <b id="hudScore">0</b></span>
+    <span id="hudOpp" hidden>· <span id="hudOppName"></span> <b id="hudOppScore">0</b></span>
   </header>
 
   <!-- Startskärm -->
@@ -50,12 +51,26 @@
       <div id="daily" hidden>
         <button id="btnDaily" class="secondary" type="button">📅 Dagens utmaning – samma frågor för alla</button>
       </div>
+      <div id="duelBox" hidden>
+        <div class="divider">⚔️ Duell i realtid mot en kompis</div>
+        <button id="btnDuelCreate" class="secondary" type="button">Skapa rum (använder valen ovan)</button>
+        <div class="duelrow">
+          <input id="duelCode" maxlength="5" placeholder="Rumskod" autocapitalize="characters" autocomplete="off" spellcheck="false">
+          <button id="btnDuelJoin" class="secondary" type="button">Gå med</button>
+        </div>
+        <p id="duelMsg" class="tiny"></p>
+      </div>
       <p id="best" class="tiny"></p>
     </div>
   </section>
 
   <!-- Spelpanel -->
   <section id="panel" class="panel" hidden></section>
+
+  <!-- Duell-lobby -->
+  <section id="lobby" class="screen" hidden>
+    <div class="card" id="lobbyCard"></div>
+  </section>
 
   <!-- Slutskärm -->
   <section id="end" class="screen" hidden>

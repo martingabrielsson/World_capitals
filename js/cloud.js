@@ -12,7 +12,7 @@ if (cfg && cfg.apiKey) {
     const [{ initializeApp }, { getAuth, signInAnonymously }, fs] = await Promise.all([
       import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js"),
     ]);
-    const { getFirestore, doc, getDoc, setDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp } = fs;
+    const { getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp } = fs;
     const app = initializeApp(cfg);
     const auth = getAuth(app);
     const db = getFirestore(app);
@@ -70,6 +70,56 @@ if (cfg && cfg.apiKey) {
       }).catch(onError);
       return () => { cancelled = true; unsub(); };
     };
+
+    /* ----- Realtidsduell: rum + svar ----- */
+    const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const roomCode = () => {
+      const b = crypto.getRandomValues(new Uint8Array(5));
+      return Array.from(b, (x) => ROOM_ALPHABET[x % ROOM_ALPHABET.length]).join("");
+    };
+
+    Cloud.createRoom = async ({ seed, region, mode, n }, name) => {
+      const uid = await ensureUser();
+      let lastErr;
+      for (let k = 0; k < 5; k++) { // ny kod om den redan finns
+        const code = roomCode();
+        try {
+          await setDoc(doc(db, "rooms", code), {
+            seed, region, mode, n, hostUid: uid, hostName: name, guestUid: null, guestName: "",
+            status: "waiting", createdAt: serverTimestamp(),
+          });
+          return code;
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr;
+    };
+
+    // Går med i ett rum. Returnerar { room, role } eller kastar om rummet saknas/är fullt.
+    Cloud.joinRoom = async (code, name) => {
+      const uid = await ensureUser();
+      const ref = doc(db, "rooms", code);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) throw new Error("not-found");
+      const r = snap.data();
+      if (r.hostUid === uid) return { room: r, role: "host" };
+      if (r.guestUid === uid) return { room: r, role: "guest" };
+      if (r.guestUid) throw new Error("full");
+      await updateDoc(ref, { guestUid: uid, guestName: name, status: "playing" });
+      return { room: { ...r, guestUid: uid, guestName: name, status: "playing" }, role: "guest" };
+    };
+
+    Cloud.watchRoom = (code, cb, onError) =>
+      onSnapshot(doc(db, "rooms", code), (s) => cb(s.exists() ? s.data() : null), onError);
+
+    Cloud.submitAnswer = async (code, i, data) => {
+      const uid = await ensureUser();
+      await setDoc(doc(db, "rooms", code, "answers", `${uid}_${i}`), {
+        ...data, uid, i, createdAt: serverTimestamp(),
+      });
+    };
+
+    Cloud.watchAnswers = (code, cb, onError) =>
+      onSnapshot(collection(db, "rooms", code, "answers"), (snap) => cb(snap.docs.map((d) => d.data())), onError);
   } catch (e) {
     console.warn("Firebase kunde inte startas:", e);
     Cloud.enabled = false;

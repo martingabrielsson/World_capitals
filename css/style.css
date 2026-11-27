@@ -84,6 +84,19 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .list li span:first-child { flex: 1; }
 .list .pts { color: var(--accent); font-variant-numeric: tabular-nums; }
 
+/* Duell */
+.divider { margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.duelrow { display: flex; gap: 8px; margin-top: 10px; }
+.duelrow input { margin: 0; text-transform: uppercase; letter-spacing: .15em; text-align: center; font-weight: 700; }
+.duelrow button { width: auto; margin: 0; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card-2); color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
+.roomcode { font-size: 46px; font-weight: 800; letter-spacing: .18em; color: var(--accent); text-align: center; margin: 10px 0; }
+.timer { float: right; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
+.timer.low { color: var(--bad); }
+.list .opp { color: #7fb8ff; font-variant-numeric: tabular-nums; min-width: 3.2em; text-align: right; }
+.pin.opp { background: #4da3ff; }
+.pin-label.opp { border-color: #4da3ff; }
+
 /* Ställning */
 #board h3 { margin: 14px 0 6px; font-size: 16px; color: var(--muted); font-weight: 600; }
 .board { margin: 0 0 14px; padding: 0; list-style: none; max-height: 24vh; overflow: auto; }
