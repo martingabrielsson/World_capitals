@@ -87,6 +87,19 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .hudtime { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
 .hudtime.low { color: var(--bad); }
 
+/* Meny längst ned: genomskinlig bar på startskärmen */
+#start { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+#tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; display: none; justify-content: center; gap: 6px;
+  padding: 8px 10px max(8px, env(safe-area-inset-bottom)); background: rgba(18, 41, 63, .5);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top: 1px solid rgba(255, 255, 255, .14); }
+#start:not([hidden]) ~ #tabbar { display: flex; }
+#tabbar .tabwrap { flex: 1; max-width: 170px; display: flex; }
+.tab { flex: 1; max-width: 170px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px;
+  border: 0; border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.tab .ico { font-size: 22px; line-height: 1; }
+.tab:hover:not(:disabled), .tab:active:not(:disabled) { background: rgba(255, 255, 255, .1); }
+.tab:disabled { opacity: .5; cursor: default; }
+
 /* Startbild och välkomstskärm */
 #splash { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end;
   text-align: center; cursor: pointer; padding: 0 24px max(28px, env(safe-area-inset-bottom));

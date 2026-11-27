@@ -48,6 +48,12 @@ Datamodell: `challenges/{id}` (seed, område, läge, antal) med `results/{uid}`,
 Resultat kan bara skapas (aldrig ändras), en per spelare. Poängen valideras mot max, men eftersom poängen
 räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en kompisapp.
 
+## Meny längst ned
+Startskärmen har en genomskinlig bar längst ned (`#tabbar`) med tre knappar: **👤 Min profil**, **📅 Dagens utmaning** och
+**⚔️ Skapa rum**. Dagens utmaning och Skapa rum kräver Firebase och visas bara då (och inte när appen öppnats via en
+utmaningslänk). Skapa rum använder läget och området som är valda på startskärmen. Baren syns bara på startskärmen, inte under spel.
+Att gå med i ett rum med kod görs fortfarande i kortet på startskärmen.
+
 ## Spelarprofil
 Knappen **👤 Min profil** på startskärmen samlar: visningsnamn (anges en gång och används överallt), rekord per läge,
 repetitionsstatistik och de senaste 50 spelen (med resultat i dueller). Allt ligger lokalt i webbläsaren; med Google-inloggning

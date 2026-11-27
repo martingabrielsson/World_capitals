@@ -1001,12 +1001,13 @@
   /* ---------- Realtidsduell ---------- */
   const DUEL_SECONDS = 30;   // tid att svara per fråga
   const DUEL_WAIT_MAX = 45;  // så länge väntar vi på kompisen innan man kan avsluta
-  const duelMsg = (t) => { $("#duelMsg").textContent = t || ""; };
+  const duelMsg = (t) => { $("#duelMsg").textContent = t || ""; if (t) $("#duelMsg").scrollIntoView({ block: "nearest" }); };
   const nameOrDefault = () => nameInp.value.trim().slice(0, 20) || "Spelare";
 
   cloudReady.then(() => {
     if (!Cloud().enabled || challenge || cloudId) return;
     $("#duelBox").hidden = false;
+    $("#btnDuelCreate").hidden = false;
     const pre = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
     if (pre) {
       $("#duelCode").value = pre;

@@ -81,17 +81,12 @@
         <p id="reviewInfo" class="tiny"></p>
       </div>
       <div id="acct">
-        <button id="btnProfile" class="secondary" type="button">👤 Min profil</button>
         <p id="acctInfo" class="tiny"></p>
       </div>
       <button id="btnInstall" class="secondary" type="button" hidden>📲 Installera appen</button>
       <p id="iosTip" class="tiny" hidden>På iPhone: tryck på Dela och välj ”Lägg till på hemskärmen”.</p>
-      <div id="daily" hidden>
-        <button id="btnDaily" class="secondary" type="button">📅 Dagens utmaning – samma frågor för alla</button>
-      </div>
       <div id="duelBox" hidden>
-        <div class="divider">⚔️ Duell i realtid mot en kompis</div>
-        <button id="btnDuelCreate" class="secondary" type="button">Skapa rum (använder valen ovan)</button>
+        <div class="divider">⚔️ Gå med i en duell</div>
         <div class="duelrow">
           <input id="duelCode" maxlength="5" placeholder="Rumskod" autocapitalize="characters" autocomplete="off" spellcheck="false">
           <button id="btnDuelJoin" class="secondary" type="button">Gå med</button>
@@ -101,6 +96,15 @@
       <p id="best" class="tiny"></p>
     </div>
   </section>
+
+  <!-- Meny längst ned (syns på startskärmen) -->
+  <nav id="tabbar" aria-label="Meny">
+    <button id="btnProfile" class="tab" type="button"><span class="ico" aria-hidden="true">👤</span>Min profil</button>
+    <div id="daily" class="tabwrap" hidden>
+      <button id="btnDaily" class="tab" type="button"><span class="ico" aria-hidden="true">📅</span>Dagens utmaning</button>
+    </div>
+    <button id="btnDuelCreate" class="tab" type="button" hidden><span class="ico" aria-hidden="true">⚔️</span>Skapa rum</button>
+  </nav>
 
   <!-- Spelpanel -->
   <section id="panel" class="panel" hidden></section>
