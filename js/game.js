@@ -16,6 +16,15 @@
   const REGIONS = [WORLD, "Europa", "Asien", "Afrika", "Nordamerika", "Sydamerika", "Oceanien"];
   const MAX_PTS = 1000;
   const SCALE_KM = 500; // poängen halveras ungefär var 350:e km
+  const MODES = ["pin", "choice", "country"];
+  const parseMode = (m) => (MODES.includes(m) ? m : "pin");
+  const MODE_LABEL = { pin: "kartläge", choice: "flervalsläge", country: "land-läge" };
+  const COUNTRY_TOLERANCE_KM = 150; // små länder: klick nära huvudstaden räknas
+  const REGION_VIEW = { // startvy per område i land-läget (visar inte facit)
+    [WORLD]: [[-175, -58], [180, 78]], Europa: [[-25, 33], [50, 72]], Asien: [[25, -12], [150, 58]],
+    Afrika: [[-20, -37], [55, 38]], Nordamerika: [[-170, 5], [-50, 75]],
+    Sydamerika: [[-85, -57], [-33, 14]], Oceanien: [[108, -48], [180, 8]],
+  };
   const PIN_OK_PTS = 550; // ≥ 550 poäng (ca 300 km) räknas som "klarad" i kartläget
 
   /* ---------- Repetition (Leitner-boxar, sparas lokalt) ---------- */
@@ -140,7 +149,7 @@
   let challenge = params.get("seed") ? {
     seed: params.get("seed").slice(0, 24),
     region: REGIONS.includes(params.get("r")) ? params.get("r") : WORLD,
-    mode: params.get("m") === "choice" ? "choice" : "pin",
+    mode: parseMode(params.get("m")),
     n: clamp(parseInt(params.get("n"), 10) || 10, 5, 20),
     from: (params.get("from") || "").slice(0, 20),
     score: Number.isFinite(parseInt(params.get("fs"), 10)) ? parseInt(params.get("fs"), 10) : null,
@@ -219,7 +228,7 @@
 
   function showBest() {
     const b = parseInt(store.get("wc.best." + mode) || "0", 10);
-    $("#best").textContent = b ? `Ditt rekord (${mode === "pin" ? "kartläge" : "flervalsläge"}): ${b} poäng` : "";
+    $("#best").textContent = b ? `Ditt rekord (${MODE_LABEL[mode]}): ${b} poäng` : "";
   }
 
   function applyChallenge() {
@@ -332,7 +341,7 @@
         challenge = {
           seed: String(c.seed).slice(0, 24),
           region: REGIONS.includes(c.region) ? c.region : WORLD,
-          mode: c.mode === "choice" ? "choice" : "pin",
+          mode: parseMode(c.mode),
           n: clamp(parseInt(c.n, 10) || 10, 5, 20),
           from: String(c.name || "").slice(0, 20), score: null,
           cloud: { kind: "challenge", id: cloudId },
@@ -376,7 +385,9 @@
 
   function buildRounds(cfg) {
     const rng = mulberry32(xmur3(`${cfg.seed}|${cfg.region}|${cfg.n}`));
-    const pool = FEATS.filter((f) => cfg.region === WORLD || f.properties.continent === cfg.region);
+    const trivial = (p) => { const c = p.capital.toLowerCase(), n = p.name.toLowerCase(); return c.startsWith(n) || n.startsWith(c); };
+    const pool = FEATS.filter((f) => (cfg.region === WORLD || f.properties.continent === cfg.region)
+      && !(cfg.mode === "country" && trivial(f.properties)));
     const picks = cfg.ids ? cfg.ids.map((id) => FEAT_BY_ID[id]).filter(Boolean)
       : shuffle(pool, rng).slice(0, Math.min(cfg.n, pool.length));
     return picks.map((f) => {
@@ -435,17 +446,29 @@
     G.phase = "guess";
     $("#hudRound").textContent = G.i + 1;
     $("#hudScore").textContent = G.score;
-    setTarget(p.id);
-    if (INFO[p.id].small) {
-      const [w, s, e, n] = INFO[p.id].bbox;
-      overlay([{ type: "Feature", properties: { kind: "ring" }, geometry: { type: "Point", coordinates: [(w + e) / 2, (s + n) / 2] } }]);
+    G.pick = null;
+    if (G.cfg.mode === "country") {
+      // landet ska gissas: visa ingen markering, bara områdets översikt
+      setTarget("");
+      map.fitBounds(REGION_VIEW[G.cfg.region] || REGION_VIEW[WORLD], { padding: PAD, maxZoom: 4, duration: 700 });
+    } else {
+      setTarget(p.id);
+      if (INFO[p.id].small) {
+        const [w, s, e, n] = INFO[p.id].bbox;
+        overlay([{ type: "Feature", properties: { kind: "ring" }, geometry: { type: "Point", coordinates: [(w + e) / 2, (s + n) / 2] } }]);
+      }
+      map.fitBounds(viewFor(p.id), { padding: PAD, maxZoom: 6, duration: 700 });
     }
-    map.fitBounds(viewFor(p.id), { padding: PAD, maxZoom: 6, duration: 700 });
 
     const panel = $("#panel");
     panel.hidden = false;
     const timerHtml = G.cfg.duel ? `<span id="timer" class="timer">${DUEL_SECONDS} s</span>` : "";
-    if (G.cfg.mode === "pin") {
+    if (G.cfg.mode === "country") {
+      panel.innerHTML = `${timerHtml}<div class="q">I vilket land ligger huvudstaden</div><h2>${esc(p.capital)}?</h2>
+        <p class="hint">Klicka på landet på kartan. Du kan zooma och flytta kartan.</p>
+        <button id="btnConfirm" class="primary" disabled>Bekräfta val</button>`;
+      $("#btnConfirm").addEventListener("click", confirmCountry);
+    } else if (G.cfg.mode === "pin") {
       panel.innerHTML = `${timerHtml}<div class="q">Var ligger huvudstaden i</div><h2>${esc(p.name)}?</h2>
         <p class="hint">Klicka på kartan där du tror att huvudstaden ligger.</p>
         <button id="btnConfirm" class="primary" disabled>Bekräfta placering</button>`;
@@ -461,7 +484,7 @@
 
   // Klick på kartan = placera/flytta gissning
   map.on("click", (e) => {
-    if (!G || G.phase !== "guess" || G.cfg.mode !== "pin") return;
+    if (!G || G.phase !== "guess" || G.cfg.mode === "choice") return;
     const ll = [e.lngLat.lng, e.lngLat.lat];
     if (!G.guess) {
       G.guessMarker = addMarker(pinEl("guess"), ll);
@@ -469,6 +492,11 @@
       G.guessMarker.setLngLat(ll);
     }
     G.guess = ll;
+    if (G.cfg.mode === "country") {
+      const f = map.queryRenderedFeatures(e.point, { layers: ["land"] })[0];
+      G.pick = f ? { id: f.properties.id, name: f.properties.name } : null;
+      $("#btnConfirm").textContent = G.pick ? `Bekräfta: ${G.pick.name}` : "Bekräfta (havet)";
+    }
     $("#btnConfirm").disabled = false;
   });
 
@@ -512,6 +540,21 @@
     const rev = reviewNote(recordResult(p.id, pts >= PIN_OK_PTS), pts >= PIN_OK_PTS);
     settle(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng${rev}`, pts, G.guess,
       { pts, km: Math.round(d), lng: G.guess[0], lat: G.guess[1] });
+  }
+
+  function confirmCountry() {
+    if (G.phase !== "guess" || !G.guess) return;
+    const p = G.rounds[G.i].p, pick = G.pick;
+    const near = INFO[p.id].small && km(G.guess, [p.cLon, p.cLat]) <= COUNTRY_TOLERANCE_KM;
+    const ok = (pick && pick.id === p.id) || near;
+    const pts = ok ? MAX_PTS : 0;
+    const picked = pick ? pick.name : "havet";
+    G.results.push({ name: p.name, capital: p.capital, pts, ok, picked });
+    const rev = reviewNote(recordResult(p.id, ok), ok);
+    setTarget(p.id);
+    settle(p, (ok ? `<span class="good">Rätt!</span> <b>+${pts}</b> poäng`
+      : `<span class="bad">Fel.</span> Du valde ${esc(picked)}.`) + rev, pts, G.guess,
+    { pts, lng: G.guess[0], lat: G.guess[1], picked: String(picked).slice(0, 40) });
   }
 
   // Kort besked om repetitionen (visas bara i repetitionsläget)
@@ -641,7 +684,7 @@
     begin({
       seed: String(room.seed).slice(0, 24),
       region: REGIONS.includes(room.region) ? room.region : WORLD,
-      mode: room.mode === "choice" ? "choice" : "pin",
+      mode: parseMode(room.mode),
       n: clamp(parseInt(room.n, 10) || 10, 5, 20),
       from: "", score: null, cloud: null,
       duel: { code, role, oppName: String(oppName).slice(0, 20) },
@@ -661,7 +704,7 @@
   }
   function timeUp() {
     if (!G || G.phase !== "guess") return;
-    if (G.cfg.mode === "pin" && G.guess) { confirmPin(); return; }
+    if (G.cfg.mode !== "choice" && G.guess) { (G.cfg.mode === "country" ? confirmCountry : confirmPin)(); return; }
     const p = G.rounds[G.i].p;
     G.results.push({ name: p.name, capital: p.capital, pts: 0, km: null, ok: false });
     recordResult(p.id, false);
@@ -854,7 +897,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !G) return;
     if (G.phase === "reveal") advance();
-    else if (G.phase === "guess" && G.cfg.mode === "pin" && G.guess) confirmPin();
+    else if (G.phase === "guess" && G.cfg.mode !== "choice" && G.guess) (G.cfg.mode === "country" ? confirmCountry : confirmPin)();
   });
 
   // Exponera för felsökning/test

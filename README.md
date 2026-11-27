@@ -6,6 +6,9 @@ Helt gratis stack: MapLibre GL + Natural Earth (inga kartleverantörer, inga API
 ## Spellägen
 - **📍 Placera på kartan** – klicka där huvudstaden ligger. Poäng efter avstånd (max 1000/fråga).
 - **🔤 Välj huvudstad** – flerval med fyra alternativ.
+- **🌍 Gissa landet** – huvudstaden visas, klicka på rätt land på kartan. Rätt = 1000 poäng. Små länder (t.ex. Malta)
+  godkänns om du klickar inom 150 km från huvudstaden. Frågor där huvudstaden heter som landet (Monaco, Singapore …) utelämnas.
+  Fungerar även i utmaningar, duell och repetition (kräver uppdaterade `firestore.rules` för sparade utmaningar/rum i detta läge).
 
 ## Utmana en kompis
 Efter ett spel skapas en länk med `seed` (samma frågor), område, läge, ditt namn och din poäng.

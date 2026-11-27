@@ -44,8 +44,8 @@ input, select { width: 100%; margin-top: 6px; padding: 11px 12px; border-radius:
 input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input:disabled, select:disabled { opacity: .6; }
 
-.seg { display: flex; gap: 8px; margin-top: 6px; }
-.seg button { flex: 1; padding: 11px 8px; border-radius: 10px; border: 1px solid var(--line);
+.seg { display: flex; gap: 6px; margin-top: 6px; }
+.seg button { flex: 1; min-width: 0; padding: 11px 4px; border-radius: 10px; border: 1px solid var(--line);
   background: #0e2236; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
 .seg button.on { border-color: var(--accent); background: var(--card-2); }
 .seg button:disabled { opacity: .6; cursor: default; }
