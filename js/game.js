@@ -991,7 +991,7 @@
     } else if (G.cfg.mode === "country") {
       panel.innerHTML = `${timerHtml}<div class="q">I vilket land ligger huvudstaden</div><h2>${esc(p.capital)}?</h2>
         <p class="hint">Klicka på landet på kartan. Du kan zooma och flytta kartan.</p>
-        <button id="btnConfirm" class="primary" disabled>Bekräfta val</button>`;
+        <button id="btnConfirm" class="primary" disabled>Bekräfta placering</button>`;
       $("#btnConfirm").addEventListener("click", confirmCountry);
     } else if (G.cfg.mode === "pin") {
       panel.innerHTML = `${timerHtml}<div class="q">Var ligger huvudstaden i</div><h2>${esc(p.name)}?</h2>
@@ -1020,7 +1020,7 @@
     if (G.cfg.mode === "country") {
       const f = map.queryRenderedFeatures(e.point, { layers: ["land"] })[0];
       G.pick = f ? { id: f.properties.id, name: f.properties.name } : null;
-      $("#btnConfirm").textContent = G.pick ? `Bekräfta: ${G.pick.name}` : "Bekräfta (havet)";
+      $("#btnConfirm").textContent = "Bekräfta placering"; // avslöjar inte vilket land du klickat på
     } else if (isRegionMode(G.cfg.mode) && REGION_GAMES[G.cfg.mode].kind === "area") {
       const f = map.queryRenderedFeatures(e.point, { layers: ["reg-fill"] })[0];
       G.pick = f ? { id: f.properties.id, name: f.properties.name } : null;
