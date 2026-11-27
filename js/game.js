@@ -145,6 +145,24 @@
     const h = loadHistory(), e = h.find((x) => x.t === t);
     if (e) { Object.assign(e, patch); saveHistory(h); scheduleSync(); }
   }
+  // ISO-vecka (UTC) som sex siffror, t.ex. 202648. Veckolistor får ett eget id och nollställs därmed varje vecka.
+  function weekKey(d = new Date()) {
+    const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+    const y = t.getUTCFullYear();
+    const w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+    return `${y}${String(w).padStart(2, "0")}`;
+  }
+  // Veckolistor jag skickat in till (behövs för att kunna radera dem vid kontoradering)
+  const WEEK_BOARD_RE = /^(survival|race)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)-w\d{6}$/;
+  const cleanBoards = (raw) => (Array.isArray(raw) ? [...new Set(raw.filter((x) => typeof x === "string" && WEEK_BOARD_RE.test(x)))] : []).slice(-100);
+  function loadBoards() { try { return cleanBoards(JSON.parse(store.get("wc.boards") || "[]")); } catch { return []; } }
+  function rememberBoard(id) {
+    const all = cleanBoards([...loadBoards(), id]);
+    store.set("wc.boards", JSON.stringify(all));
+    scheduleSync();
+  }
+
   // Loggar det avslutade spelet i historiken
   function logGame() {
     const c = G.cfg;
@@ -257,7 +275,8 @@
     },
     center: [10, 25], zoom: 1.4, minZoom: 0.8, maxZoom: 9, dragRotate: false, touchPitch: false,
   });
-  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Kartdata: Natural Earth" }));
+  // Kontrollerna ligger uppe (under topplisten) så att inget döljs av spelpanelen längst ned
+  map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "Kartdata: Natural Earth" }), "top-left");
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
   map.touchZoomRotate.disableRotation();
   // Starta inte spelet förrän kartstilen är laddad
@@ -276,7 +295,7 @@
   map.on("load", () => { mapReady = true; updateStartBtn(); });
   const overlay = (features) => map.getSource("overlay")?.setData({ type: "FeatureCollection", features });
   const setTarget = (id) => map.setFilter("target", ["==", ["get", "id"], id || ""]);
-  const PAD = { top: 80, bottom: 230, left: 24, right: 24 };
+  const PAD = { top: 96, bottom: 230, left: 60, right: 60 };
 
   function pinEl(kind, label) {
     const el = document.createElement("div");
@@ -353,6 +372,7 @@
       const stats = mergeStats(cleanStats(loadStats()), cleanStats(remote.stats));
       const bests = mergeBests(loadBests(), cleanBests(remote.bests));
       const history = mergeHistory(loadHistory(), cleanHistory(remote.history));
+      const boards = cleanBoards([...cleanBoards(remote.boards), ...loadBoards()]);
       // namn: senast ändrade vinner; saknas namn helt föreslår vi förnamnet från Google
       const rName = String(remote.name || "").slice(0, 20), rAt = Number(remote.nameAt) || 0;
       const lAt = parseInt(store.get("wc.nameAt") || "0", 10);
@@ -362,9 +382,10 @@
       store.set(STATS_KEY, JSON.stringify(stats));
       for (const [m, v] of Object.entries(bests)) store.set("wc.best." + m, String(v));
       saveHistory(history);
+      store.set("wc.boards", JSON.stringify(boards));
       store.set("wc.name", name); store.set("wc.nameAt", String(nameAt));
       nameInp.value = name;
-      await Cloud().saveProfile({ stats, name, nameAt, bests, history });
+      await Cloud().saveProfile({ stats, name, nameAt, bests, history, boards });
       await Cloud().setPublicName(name || "Spelare").catch(() => {});
       updateReviewBox(); showBest();
       if (!$("#profile").hidden) renderProfile();
@@ -549,7 +570,7 @@
     deleting = true; clearTimeout(syncTimer); syncTimer = null;
     try {
       if (Cloud().enabled) {
-        await Cloud().deleteMyData(loadHistory().map((h) => h.ref).filter(Boolean));
+        await Cloud().deleteMyData(loadHistory().map((h) => h.ref).filter(Boolean), loadBoards());
         await Cloud().deleteAuthUser();
       }
       try {
@@ -1128,33 +1149,42 @@
   }
 
   /* ---------- Slutskärm ---------- */
-  // Topplista/ställning. För topplistor och dagens utmaning finns ett val: Alla | Kompisar.
+  // Topplista/ställning. Topplistor har val Veckan | Alltid, och (för inloggade) Alla | Kompisar.
   let boardScope = store.get("wc.boardScope") === "friends" ? "friends" : "all";
+  let boardPeriod = store.get("wc.boardPeriod") === "all" ? "all" : "week";
   function renderBoard(el, ref) {
-    const canScope = (ref.kind === "board" || ref.kind === "daily") && acct.signedIn;
-    let unsub = () => {}, dead = false, scope = canScope ? boardScope : "all";
+    const isBoard = ref.kind === "board";
+    const canScope = (isBoard || ref.kind === "daily") && acct.signedIn;
+    let unsub = () => {}, dead = false, scope = canScope ? boardScope : "all", period = isBoard ? boardPeriod : "all";
+    const seg = (attr, cur, items) => `<div class="seg boardtabs">${items.map(([v, label]) =>
+      `<button type="button" data-${attr}="${v}" class="${cur === v ? "on" : ""}">${label}</button>`).join("")}</div>`;
     const draw = (rows) => {
       if (dead) return;
-      const title = ref.title || (ref.kind === "daily" ? "Dagens topplista" : "Ställning");
-      const tabs = canScope
-        ? `<div class="seg boardtabs"><button type="button" data-s="all" class="${scope === "all" ? "on" : ""}">Alla</button>` +
-          `<button type="button" data-s="friends" class="${scope === "friends" ? "on" : ""}">Kompisar</button></div>` : "";
+      const title = (ref.title || (ref.kind === "daily" ? "Dagens topplista" : "Ställning")) + (isBoard && period === "week" ? " (veckan)" : "");
+      const tabs = (isBoard ? seg("p", period, [["week", "Veckan"], ["all", "Alltid"]]) : "")
+        + (canScope ? seg("s", scope, [["all", "Alla"], ["friends", "Kompisar"]]) : "");
       const list = rows.length
         ? `<ol class="board">${rows.map((r, i) => `<li class="${r.uid === Cloud().uid ? "me" : ""}">
             <span class="rk">${i + 1}</span><span class="nm">${esc(r.name || "Anonym")}</span>
             <span class="pts">${Number(r.score) || 0}</span></li>`).join("")}</ol>`
         : `<p class="tiny">${scope === "friends" ? "Inga kompisresultat än." : "Inga resultat än."}</p>`;
       el.innerHTML = `<h3>${esc(title)}</h3>${tabs}${list}`;
-      el.querySelectorAll(".boardtabs button").forEach((b) => b.addEventListener("click", () => {
+      el.querySelectorAll("button[data-s]").forEach((b) => b.addEventListener("click", () => {
         boardScope = scope = b.dataset.s === "friends" ? "friends" : "all";
         store.set("wc.boardScope", boardScope);
+        start();
+      }));
+      el.querySelectorAll("button[data-p]").forEach((b) => b.addEventListener("click", () => {
+        boardPeriod = period = b.dataset.p === "all" ? "all" : "week";
+        store.set("wc.boardPeriod", boardPeriod);
         start();
       }));
     };
     const start = () => {
       unsub();
+      const eff = isBoard && period === "week" ? { ...ref, id: `${ref.id}-w${weekKey()}` } : ref;
       const opts = scope === "friends" ? { uids: [...friends.map((f) => f.uid), Cloud().uid].filter(Boolean) } : {};
-      unsub = Cloud().watchBoard(ref, draw, () => {
+      unsub = Cloud().watchBoard(eff, draw, () => {
         if (!dead) el.innerHTML = '<p class="tiny">Kunde inte hämta ställningen.</p>';
       }, opts);
     };
@@ -1199,8 +1229,11 @@
     const score = G.cfg.survival ? G.correct : G.score;
     try {
       if (score > 0) {
-        const r = await Cloud().submitBoardScore(ref.id, G.name || "Spelare", score);
-        $("#boardNote").textContent = r.updated ? "Nytt rekord på topplistan! 🏆" : `Ditt bästa på topplistan är ${r.best}.`;
+        const name = G.name || "Spelare", wid = `${ref.id}-w${weekKey()}`;
+        const [all, wk] = await Promise.all([Cloud().submitBoardScore(ref.id, name, score), Cloud().submitBoardScore(wid, name, score)]);
+        rememberBoard(wid);
+        $("#boardNote").textContent = all.updated ? "Nytt rekord på topplistan! 🏆" : wk.updated ? "Nytt veckorekord! 🏆"
+          : `Ditt bästa på topplistan är ${all.best}.`;
       }
     } catch (e) {
       console.warn("Kunde inte skicka in till topplistan", e);
@@ -1364,5 +1397,21 @@
   });
 
   // Exponera för felsökning/test
+  /* ---------- Installera som app (PWA) ---------- */
+  let installEvent = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; $("#btnInstall").hidden = false; });
+  window.addEventListener("appinstalled", () => { installEvent = null; $("#btnInstall").hidden = true; });
+  $("#btnInstall").addEventListener("click", async () => {
+    if (!installEvent) return;
+    installEvent.prompt();
+    try { await installEvent.userChoice; } catch { /* ignorera */ }
+    installEvent = null;
+    $("#btnInstall").hidden = true;
+  });
+  // iPhone/iPad har ingen installationsknapp i webbläsaren – visa en kort instruktion
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (isIos && !standalone) $("#iosTip").hidden = false;
+
   window.__wc = { get G() { return G; }, map, km, pointsFor, handleInvite, loadFriends };
 })();

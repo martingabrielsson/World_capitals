@@ -45,7 +45,7 @@ service cloud.firestore {
       function maxScore() { return bid.matches('^survival-.*') ? 195 : 19500; }
       function validEntry() {
         let d = request.resource.data;
-        return bid.matches('^(survival|race)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)$')
+        return bid.matches('^(survival|race)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)(-w[0-9]{6})?$')
           && d.keys().hasOnly(['name', 'score', 'updatedAt'])
           && validName(d.name)
           && d.score is int && d.score >= 1 && d.score <= maxScore()
@@ -92,10 +92,11 @@ service cloud.firestore {
         && request.auth.token.firebase.sign_in_provider != 'anonymous';
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.auth.token.firebase.sign_in_provider != 'anonymous'
-        && request.resource.data.keys().hasOnly(['stats', 'name', 'nameAt', 'bests', 'history', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['stats', 'name', 'nameAt', 'bests', 'history', 'boards', 'updatedAt'])
         && request.resource.data.stats is map && request.resource.data.stats.size() <= 300
         && request.resource.data.bests is map && request.resource.data.bests.size() <= 10
         && request.resource.data.history is list && request.resource.data.history.size() <= 50
+        && request.resource.data.boards is list && request.resource.data.boards.size() <= 100
         && request.resource.data.name is string && request.resource.data.name.size() <= 20
         && request.resource.data.nameAt is number
         && request.resource.data.updatedAt == request.time;

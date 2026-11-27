@@ -68,6 +68,19 @@ Googles e-postadress sparas inte i spelets databas. Kräver uppdaterade `firesto
 - Raderar du kontot tas även ditt publika namn och dina kompisskap bort.
 - Begränsning: den som känner ditt uid kan lägga till dig som kompis (du kan ta bort dem). Kräver uppdaterade `firestore.rules`.
 
+## Installera som app (PWA) och delning
+- `manifest.webmanifest`, `sw.js` och ikoner gör att spelet kan läggas på hemskärmen och startas offline
+  (Chrome/Android: **📲 Installera appen** på startskärmen. iPhone: Dela → Lägg till på hemskärmen).
+  Service workern använder "nätverk först" så man alltid får senaste versionen när man är online.
+  Byter du filer som ska finnas offline: uppdatera listan `SHELL` och `CACHE` i `sw.js`.
+- Länkar får förhandsvisning (Open Graph) med `og.png`. Ikoner och bild genereras av `node scripts/make-icons.mjs`.
+- Layouten är anpassad för mobil (säkra områden, touchvänliga knappar, topplist som radbryter).
+
+## Veckovisa topplistor
+Överlevnad och tidsrace skickar in till både en allt-tid-lista och en veckolista (`boards/{läge}-{område}-w{ÅÅÅÅVV}`, ISO-vecka i UTC).
+Veckolistor nollställs automatiskt eftersom varje vecka får ett eget id. På topplistorna väljer du **Veckan | Alltid** (och Alla | Kompisar).
+Veckolistorna du skickat in till sparas i profilen så att de kan raderas när du raderar ditt konto.
+
 ## Repetition av missade länder
 Alla svar registreras lokalt i webbläsaren (`localStorage`). Länder du missar (kartläge: över ca 300 km från
 rätt plats, flerval: fel svar, duell: tiden gick ut) hamnar i en repetitionskö enligt Leitner-systemet:

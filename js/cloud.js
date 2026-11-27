@@ -171,17 +171,17 @@ if (cfg && cfg.apiKey) {
       return s.exists() ? s.data() : {};
     };
 
-    Cloud.saveProfile = async ({ stats, name, nameAt, bests, history }) => {
+    Cloud.saveProfile = async ({ stats, name, nameAt, bests, history, boards }) => {
       const uid = await ensureUser();
       await setDoc(doc(db, "users", uid), {
-        stats, bests, history, name: String(name || "").slice(0, 20), nameAt: Number(nameAt) || 0,
+        stats, bests, history, boards: boards || [], name: String(name || "").slice(0, 20), nameAt: Number(nameAt) || 0,
         updatedAt: serverTimestamp(),
       });
     };
 
     // Raderar det som tillhör mig: profil, topplisteposter och resultat i utmaningar/dagens utmaning.
     // (Duellrum är tillfälliga och rensas inte härifrån.)
-    Cloud.deleteMyData = async (refs) => {
+    Cloud.deleteMyData = async (refs, weekBoards = []) => {
       const uid = await ensureUser();
       const ops = [];
       for (const m of ["survival", "race"]) {
@@ -189,6 +189,7 @@ if (cfg && cfg.apiKey) {
           ops.push(deleteDoc(doc(db, "boards", `${m}-${r}`, "entries", uid)));
         }
       }
+      for (const id of weekBoards) ops.push(deleteDoc(doc(db, "boards", String(id), "entries", uid)));
       for (const ref of refs || []) {
         if (ref && ref.k === "c") ops.push(deleteDoc(doc(db, "challenges", String(ref.id), "results", uid)));
         if (ref && ref.k === "d") ops.push(deleteDoc(doc(db, "daily", String(ref.id), "results", uid)));
