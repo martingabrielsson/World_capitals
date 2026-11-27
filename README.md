@@ -11,7 +11,7 @@ Helt gratis stack: MapLibre GL + Natural Earth (inga kartleverantörer, inga API
 - **❤️ Överlevnad** – kartfrågor med tre liv. Över ca 300 km från rätt plats (under 550 poäng) kostar ett liv. Alla länder i
   området i slumpad ordning, spelet slutar när liven är slut. Rekord = antal klarade länder (sparas lokalt).
 - **⏱️ Tidsrace** – 60 sekunder, flervalsfrågor, 100 poäng per rätt svar, fel svar drar 3 sekunder. Rekord sparas lokalt.
-  Överlevnad och tidsrace är solospel (ingen duell/utmaning).
+  Överlevnad och tidsrace kan även spelas som duell mot en kompis (se nedan), men inte som sparad utmaning.
   **Online-topplista** (kräver Firebase): en bästa poäng per spelare, per läge och område (`boards/{läge}-{område}/entries/{uid}`).
   Visas efter spelet och via **🏆 Visa topplista** på startskärmen. Poängen räknas i klienten, så fusk är möjligt (reglerna begränsar bara max).
   Land-läget fungerar även i utmaningar, duell och repetition (kräver uppdaterade `firestore.rules` för sparade utmaningar/rum i detta läge).
@@ -64,6 +64,7 @@ Utloggning lämnar lokal statistik kvar på enheten.
 Skapa ett rum (startskärmen → **Duell i realtid**), skicka rumskoden eller länken (`?room=KOD`) till en kompis.
 Båda spelar samma frågor samtidigt. Varje fråga har 30 sekunders gräns. När båda har svarat visas facit
 med bådas placeringar och poäng. Datamodell: `rooms/{kod}` med `answers/{uid}_{runda}`.
+**Duell i alla lägen:** karta, flerval och gissa landet spelas runda för runda (båda svarar, facit visas). **Överlevnad** och **tidsrace** spelas parallellt: samma frågor, var och en i egen takt, och resultaten jämförs när båda är klara (`rooms/{kod}/finals/{uid}`).
 **Kräver att du publicerar uppdaterade `firestore.rules`** (Firestore → Rules → Publish).
 
 ## Roadmap

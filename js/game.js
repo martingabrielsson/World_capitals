@@ -446,7 +446,19 @@
     $("#hudTime").hidden = !cfg.race;
     updateLives();
     $("#hudOpp").hidden = !cfg.duel;
-    if (cfg.duel) {
+    if (cfg.duel && cfg.duel.parallel) {
+      // överlevnad/tidsrace i duell: båda spelar samma frågor i egen takt, resultaten jämförs på slutet
+      G.duel = { parallel: true, oppFinal: null, mine: null, unsub: null };
+      $("#hudOppName").textContent = cfg.duel.oppName;
+      $("#hudOppScore").textContent = "…";
+      G.duel.unsub = Cloud().watchFinals(cfg.duel.code, (rows) => {
+        const o = rows.find((r) => r.uid !== Cloud().uid);
+        if (!o) return;
+        G.duel.oppFinal = o;
+        $("#hudOppScore").textContent = "klar ✓";
+        updateParallelVs();
+      }, () => {});
+    } else if (cfg.duel) {
       G.duel = { opp: {}, oppScore: 0, pending: null, unsub: null, waitTimer: null };
       $("#hudOppName").textContent = cfg.duel.oppName;
       $("#hudOppScore").textContent = "0";
@@ -495,6 +507,8 @@
     }, ok ? 250 : 600);
   }
 
+  const isRtDuel = () => !!(G && G.cfg.duel && !G.cfg.duel.parallel);
+
   function updateLives() {
     $("#hudLives").textContent = "❤️".repeat(Math.max(0, G.lives)) + "🖤".repeat(Math.max(0, LIVES - G.lives));
   }
@@ -528,7 +542,7 @@
 
     const panel = $("#panel");
     panel.hidden = false;
-    const timerHtml = G.cfg.duel ? `<span id="timer" class="timer">${DUEL_SECONDS} s</span>` : "";
+    const timerHtml = isRtDuel() ? `<span id="timer" class="timer">${DUEL_SECONDS} s</span>` : "";
     if (G.cfg.mode === "country") {
       panel.innerHTML = `${timerHtml}<div class="q">I vilket land ligger huvudstaden</div><h2>${esc(p.capital)}?</h2>
         <p class="hint">Klicka på landet på kartan. Du kan zooma och flytta kartan.</p>
@@ -545,7 +559,7 @@
       panel.querySelectorAll(".options button").forEach((b) =>
         b.addEventListener("click", () => answerChoice(b.textContent, b)));
     }
-    if (G.cfg.duel) startTimer();
+    if (isRtDuel()) startTimer();
   }
 
   // Klick på kartan = placera/flytta gissning
@@ -638,7 +652,7 @@
 
   // Vanligt spel: visa facit direkt. Duell: skicka svaret och vänta på kompisen.
   function settle(p, html, pts, guessLL, answer) {
-    if (G.cfg.duel) duelFinishRound(p, html, pts, guessLL, answer);
+    if (isRtDuel()) duelFinishRound(p, html, pts, guessLL, answer);
     else reveal(p, html, pts, guessLL);
   }
 
@@ -688,11 +702,11 @@
 
   $("#btnDuelCreate").addEventListener("click", async () => {
     if (!mapReady) return;
-    if (mode === "survival" || mode === "race") { duelMsg("Det här läget går inte att spela som duell. Välj ett annat spelläge ovan."); return; }
     const btn = $("#btnDuelCreate");
     btn.disabled = true; duelMsg("Skapar rum…");
     try {
-      const cfg = { seed: newSeed(), region: regionSel.value, mode, n: parseInt(roundsSel.value, 10) };
+      const parallelMode = mode === "survival" || mode === "race";
+      const cfg = { seed: newSeed(), region: regionSel.value, mode, n: parallelMode ? 10 : parseInt(roundsSel.value, 10) };
       const name = nameOrDefault();
       store.set("wc.name", nameInp.value.trim());
       const code = await Cloud().createRoom(cfg, name);
@@ -753,15 +767,21 @@
   }
 
   function startDuelGame(code, room, role) {
-    const oppName = (role === "host" ? room.guestName : room.hostName) || "Kompisen";
-    begin({
+    const oppName = String((role === "host" ? room.guestName : room.hostName) || "Kompisen").slice(0, 20);
+    const base = {
       seed: String(room.seed).slice(0, 24),
       region: REGIONS.includes(room.region) ? room.region : WORLD,
-      mode: parseMode(room.mode),
-      n: clamp(parseInt(room.n, 10) || 10, 5, 20),
       from: "", score: null, cloud: null,
-      duel: { code, role, oppName: String(oppName).slice(0, 20) },
-    });
+    };
+    if (room.mode === "survival" || room.mode === "race") {
+      // samma frågor för båda, alla länder i området, var och en i egen takt
+      const duel = { code, role, oppName, parallel: true };
+      begin(room.mode === "survival"
+        ? { ...base, mode: "pin", n: 999, survival: true, duel }
+        : { ...base, mode: "choice", n: 999, race: true, duel });
+      return;
+    }
+    begin({ ...base, mode: parseMode(room.mode), n: clamp(parseInt(room.n, 10) || 10, 5, 20), duel: { code, role, oppName } });
   }
 
   function clearTimer() { if (G && G.timer) { clearInterval(G.timer); G.timer = null; } }
@@ -810,6 +830,24 @@
       $("#btnAbandon").addEventListener("click", () => { G.abandoned = true; finish(); });
     }, DUEL_WAIT_MAX * 1000);
     tryDuelReveal();
+  }
+
+  // Skickar mitt slutresultat och visar jämförelsen när kompisen också är klar
+  function finishParallel() {
+    G.duel.mine = { score: G.score, correct: G.correct };
+    Cloud().submitFinal(G.cfg.duel.code, G.duel.mine).catch((e) => console.warn("Kunde inte skicka slutresultat", e));
+    updateParallelVs();
+  }
+  function updateParallelVs() {
+    const el = $("#duelVs");
+    if (!el || !G || G.phase !== "done" || !G.duel || !G.duel.mine) return;
+    const who = esc(G.cfg.duel.oppName), m = G.duel.mine, o = G.duel.oppFinal;
+    if (!o) { el.innerHTML = `⏳ Väntar på att ${who} ska bli klar…`; return; }
+    const surv = !!G.cfg.survival;
+    const a = surv ? m.correct * 1e6 + m.score : m.score, b = surv ? o.correct * 1e6 + o.score : o.score;
+    const fmt = (r) => (surv ? `${r.correct} ${r.correct === 1 ? "land" : "länder"}` : `${r.score} poäng`);
+    el.innerHTML = (a > b ? `🏆 Du vann duellen mot ${who}!` : a === b ? `🤝 Oavgjort mot ${who}.` : `😅 ${who} vann.`)
+      + `<br>Du: <b>${fmt(m)}</b> · ${who}: <b>${fmt(o)}</b>`;
   }
 
   function tryDuelReveal() {
@@ -930,7 +968,7 @@
     clearInterval(G.raceTimer);
     $("#hudTime").hidden = true;
     $("#hudLives").hidden = true;
-    if (G.duel) { clearTimeout(G.duel.waitTimer); if (G.duel.unsub) G.duel.unsub(); }
+    if (G.duel && !G.duel.parallel) { clearTimeout(G.duel.waitTimer); if (G.duel.unsub) G.duel.unsub(); }
     $("#hudOpp").hidden = true;
     clearMarkers();
     setTarget("");
@@ -986,9 +1024,10 @@
         : G.score === G.cfg.score ? `<div class="vs">🤝 Oavgjort mot ${esc(who)} (${G.score} poäng).</div>`
         : `<div class="vs">😅 ${esc(who)} vann med ${G.cfg.score} mot dina ${G.score}. Dags för revansch?</div>`;
     }
+    if (G.cfg.duel && G.cfg.duel.parallel) vs += '<div class="vs" id="duelVs"></div>';
     const rows = G.results.map((r) => {
       const detail = G.cfg.mode === "pin" ? (r.km == null ? "–" : `${r.km.toLocaleString("sv-SE")} km`) : r.ok ? "✓" : "✗";
-      const opp = G.cfg.duel ? `<span class="opp">${r.opp ?? "–"}</span>` : "";
+      const opp = isRtDuel() ? `<span class="opp">${r.opp ?? "–"}</span>` : "";
       return `<li><span>${esc(r.name)} – ${esc(r.capital)}</span><span>${detail}</span><span class="pts">${r.pts}</span>${opp}</li>`;
     }).join("");
 
@@ -1004,6 +1043,7 @@
       $("#btnShare").hidden = true;
       if (G.cfg.duel || G.cfg.review) $("#boardNote").hidden = true;
       else syncBoard();
+      if (G.cfg.duel && G.cfg.duel.parallel) finishParallel();
     }
     else {
       if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;

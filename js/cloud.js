@@ -181,6 +181,15 @@ if (cfg && cfg.apiKey) {
       });
     };
 
+    // Slutresultat för parallella duellägen (överlevnad/tidsrace): ett dokument per spelare
+    Cloud.submitFinal = async (code, { score, correct }) => {
+      const uid = await ensureUser();
+      await setDoc(doc(db, "rooms", code, "finals", uid), { uid, score, correct, createdAt: serverTimestamp() });
+    };
+
+    Cloud.watchFinals = (code, cb, onError) =>
+      onSnapshot(collection(db, "rooms", code, "finals"), (snap) => cb(snap.docs.map((d) => d.data())), onError);
+
     Cloud.watchAnswers = (code, cb, onError) =>
       onSnapshot(collection(db, "rooms", code, "answers"), (snap) => cb(snap.docs.map((d) => d.data())), onError);
   } catch (e) {
