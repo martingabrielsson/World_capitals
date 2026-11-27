@@ -101,6 +101,10 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab:hover:not(:disabled), .tab:active:not(:disabled) { color: #fff; background: rgba(255, 255, 255, .08); }
 .tab:disabled { opacity: .45; cursor: default; }
+body.sheet #tabbar { display: none !important; }
+#barMsg { position: fixed; left: 50%; transform: translateX(-50%); z-index: 13; max-width: min(340px, calc(100% - 40px));
+  bottom: calc(max(14px, env(safe-area-inset-bottom) + 6px) + 84px); padding: 8px 14px; border-radius: 12px; text-align: center;
+  font-size: 13px; background: rgba(18, 41, 63, .92); border: .5px solid rgba(255, 255, 255, .2); }
 
 /* Startbild och välkomstskärm */
 #splash { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end;

@@ -49,10 +49,11 @@ Resultat kan bara skapas (aldrig ändras), en per spelare. Poängen valideras mo
 räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en kompisapp.
 
 ## Meny längst ned
-Startskärmen har en genomskinlig, rundad och flytande bar längst ned (`#tabbar`, layout efter appen Yrvaken: max 380 px, lika stora flikar med ikon över text, inbyggda SVG-ikoner) med tre knappar: **👤 Min profil**, **📅 Dagens utmaning** och
-**⚔️ Skapa rum**. Dagens utmaning och Skapa rum kräver Firebase och visas bara då (och inte när appen öppnats via en
-utmaningslänk). Skapa rum använder läget och området som är valda på startskärmen. Baren syns bara på startskärmen, inte under spel.
-Att gå med i ett rum med kod görs fortfarande i kortet på startskärmen.
+Startskärmen har en genomskinlig, rundad och flytande bar längst ned (`#tabbar`, layout efter appen Yrvaken: max 380 px, lika stora
+flikar med ikon över text, inbyggda SVG-ikoner) med fyra flikar: **Min profil**, **Dagens** (dagens utmaning), **Skapa rum** och
+**Joina rum**. Dagens, Skapa rum och Joina rum kräver Firebase och visas bara då (och inte när appen öppnats via en utmaningslänk).
+Skapa rum använder läget och området som är valda på startskärmen. **Joina rum** öppnar ett litet fönster där du skriver namn och
+rumskod; en inbjudningslänk (`?room=KOD`) öppnar det med koden ifylld. Baren syns bara på startskärmen, inte under spel.
 
 ## Spelarprofil
 Knappen **👤 Min profil** på startskärmen samlar: visningsnamn (anges en gång och används överallt), rekord per läge,

@@ -1001,19 +1001,26 @@
   /* ---------- Realtidsduell ---------- */
   const DUEL_SECONDS = 30;   // tid att svara per fråga
   const DUEL_WAIT_MAX = 45;  // så länge väntar vi på kompisen innan man kan avsluta
-  const duelMsg = (t) => { $("#duelMsg").textContent = t || ""; if (t) $("#duelMsg").scrollIntoView({ block: "nearest" }); };
+  // Meddelanden visas i Joina rum-arket om det är öppet, annars en kort ruta ovanför menyraden
+  const duelMsg = (t) => {
+    $("#duelMsg").textContent = t || "";
+    const open = !$("#joinSheet").hidden, bm = $("#barMsg");
+    clearTimeout(bm._t);
+    bm.textContent = open ? "" : t || "";
+    bm.hidden = open || !t;
+    if (t && !open) bm._t = setTimeout(() => { bm.hidden = true; }, 5000);
+  };
   const nameOrDefault = () => nameInp.value.trim().slice(0, 20) || "Spelare";
 
   cloudReady.then(() => {
     if (!Cloud().enabled || challenge || cloudId) return;
-    $("#duelBox").hidden = false;
+    $("#tabJoin").hidden = false;
     $("#btnDuelCreate").hidden = false;
     const pre = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
     if (pre) {
       $("#duelCode").value = pre;
-      const banner = $("#challengeBanner");
-      banner.hidden = false;
-      banner.textContent = "Du har blivit inbjuden till en duell! Skriv ditt namn och tryck på Gå med.";
+      $("#joinSub").textContent = "Du har blivit inbjuden till en duell! Rumskoden är ifylld – kontrollera ditt namn och joina.";
+      openJoin();
     }
   });
 
@@ -1043,8 +1050,9 @@
     const btn = $("#btnDuelJoin");
     btn.disabled = true; duelMsg("Går med…");
     try {
-      setName(nameInp.value);
+      setName($("#joinName").value || nameInp.value);
       const { room, role } = await Cloud().joinRoom(code, nameOrDefault());
+      closeJoin();
       duelMsg("");
       if (role === "host" && room.status !== "playing") openLobby(code);
       else startDuelGame(code, room, role);
@@ -1055,6 +1063,22 @@
     }
     btn.disabled = false;
   });
+
+  function openJoin() {
+    $("#joinName").value = getName();
+    $("#joinSheet").hidden = false;
+    document.body.classList.add("sheet");
+    $("#duelCode").focus();
+  }
+  function closeJoin() {
+    $("#joinSheet").hidden = true;
+    document.body.classList.remove("sheet");
+    $("#duelMsg").textContent = "";
+  }
+  $("#tabJoin").addEventListener("click", openJoin);
+  $("#btnJoinClose").addEventListener("click", closeJoin);
+  $("#duelCode").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btnDuelJoin").click(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#joinSheet").hidden) closeJoin(); });
 
   function openLobby(code) {
     $("#start").hidden = true;

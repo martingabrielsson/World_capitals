@@ -85,15 +85,24 @@
       </div>
       <button id="btnInstall" class="secondary" type="button" hidden>📲 Installera appen</button>
       <p id="iosTip" class="tiny" hidden>På iPhone: tryck på Dela och välj ”Lägg till på hemskärmen”.</p>
-      <div id="duelBox" hidden>
-        <div class="divider">⚔️ Gå med i en duell</div>
-        <div class="duelrow">
-          <input id="duelCode" maxlength="5" placeholder="Rumskod" autocapitalize="characters" autocomplete="off" spellcheck="false">
-          <button id="btnDuelJoin" class="secondary" type="button">Gå med</button>
-        </div>
-        <p id="duelMsg" class="tiny"></p>
-      </div>
       <p id="best" class="tiny"></p>
+    </div>
+  </section>
+
+  <!-- Joina rum -->
+  <section id="joinSheet" class="screen" hidden>
+    <div class="card">
+      <h1>Joina rum</h1>
+      <p id="joinSub" class="sub">Skriv in rumskoden du fått av din kompis.</p>
+      <label class="field">Ditt namn
+        <input id="joinName" maxlength="20" placeholder="Skriv ditt namn" autocomplete="nickname">
+      </label>
+      <div class="duelrow">
+        <input id="duelCode" maxlength="5" placeholder="Rumskod" autocapitalize="characters" autocomplete="off" spellcheck="false">
+        <button id="btnDuelJoin" class="secondary" type="button">Joina rum</button>
+      </div>
+      <p id="duelMsg" class="tiny"></p>
+      <button id="btnJoinClose" class="secondary" type="button">Avbryt</button>
     </div>
   </section>
 
@@ -102,12 +111,15 @@
     <button id="btnProfile" class="tab" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>Min profil</button>
     <div id="daily" class="tabwrap" hidden>
-      <button id="btnDaily" class="tab" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>Dagens utmaning</button>
+      <button id="btnDaily" class="tab" type="button" title="Dagens utmaning" aria-label="Dagens utmaning">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/></svg>Dagens</button>
     </div>
     <button id="btnDuelCreate" class="tab" type="button" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4c.96 0 1.84 .338 2.53 .901"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M16 19h6"/><path d="M19 16v6"/></svg>Skapa rum</button>
+    <button id="tabJoin" class="tab" type="button" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 12v.01"/><path d="M3 21h18"/><path d="M5 21v-16a2 2 0 0 1 2 -2h7.5m2.5 10.5v7.5"/><path d="M14 7h7m-3 -3l3 3l-3 3"/></svg>Joina rum</button>
   </nav>
+  <div id="barMsg" role="status" hidden></div>
 
   <!-- Spelpanel -->
   <section id="panel" class="panel" hidden></section>
