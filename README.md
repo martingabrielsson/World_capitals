@@ -23,9 +23,25 @@ node scripts/dev-server.mjs 5173   # öppna http://localhost:5173
 (se kommentaren överst i skriptet) och kör `node scripts/build-data.mjs`.
 195 länder. Specialfall (Sydafrika, Bolivia, Elfenbenskusten, Tanzania m.fl.) har egna anteckningar.
 
+## Firebase (valfritt, gratis Spark-plan)
+Utan konfiguration fungerar spelet som vanligt (utmaning via seed-länk). Med Firebase får du:
+sparade utmaningar (`?c=ID`) med live-ställning och **Dagens utmaning** med topplista.
+
+1. Skapa ett projekt på https://console.firebase.google.com (Analytics behövs inte).
+2. **Build → Authentication → Sign-in method**: aktivera **Anonymous**.
+3. **Build → Firestore Database**: skapa databas (production mode). Fliken **Rules**: klistra in innehållet i `firestore.rules` och publicera.
+4. **Authentication → Settings → Authorized domains**: lägg till `martingabrielsson.github.io` (localhost finns redan).
+5. **Projektinställningar → Dina appar → Webbapp (</>)**: kopiera `firebaseConfig` och klistra in i `js/firebase-config.js`.
+   Webbkonfigurationen är inte hemlig; skyddet ligger i reglerna.
+6. Undvik Cloud Functions (kräver betalplan). Allt körs i klienten + Security Rules.
+
+Datamodell: `challenges/{id}` (seed, område, läge, antal) med `results/{uid}`, samt `daily/{YYYY-MM-DD}/results/{uid}`.
+Resultat kan bara skapas (aldrig ändras), en per spelare. Poängen valideras mot max, men eftersom poängen
+räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en kompisapp.
+
 ## Roadmap
 1. ✅ MVP: kartläge, flervalsläge, seed-utmaningar
-2. Firebase (Auth anonym, Firestore): sparade utmaningar och resultat, topplista
-3. Realtidsduell, daglig utmaning, repetition av missade länder
+2. ✅ Firebase: anonym inloggning, sparade utmaningar, live-ställning, dagens utmaning
+3. Realtidsduell (rum med kod), repetition av missade länder, fler lägen
 
 Kartdata: Natural Earth. Kartbibliotek: MapLibre GL JS (BSD-3).

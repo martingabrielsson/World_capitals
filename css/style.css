@@ -84,6 +84,15 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .list li span:first-child { flex: 1; }
 .list .pts { color: var(--accent); font-variant-numeric: tabular-nums; }
 
+/* Ställning */
+#board h3 { margin: 14px 0 6px; font-size: 16px; color: var(--muted); font-weight: 600; }
+.board { margin: 0 0 14px; padding: 0; list-style: none; max-height: 24vh; overflow: auto; }
+.board li { display: flex; gap: 10px; padding: 7px 10px; border-radius: 8px; font-size: 15px; }
+.board li.me { background: var(--card-2); border: 1px solid var(--accent); }
+.board .rk { width: 1.6em; color: var(--muted); }
+.board .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .pts { color: var(--accent); font-variant-numeric: tabular-nums; }
+
 /* Kartnålar */
 .pin { width: 22px; height: 22px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg) translate(0, -4px);
   border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); }

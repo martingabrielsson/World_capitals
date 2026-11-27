@@ -73,7 +73,14 @@
 
   /* ---------- Utmaning från länk ---------- */
   const params = new URLSearchParams(location.search);
-  const challenge = params.get("seed") ? {
+  const Cloud = () => window.Cloud || { enabled: false };
+  const cloudReady = new Promise((res) => {
+    if (window.Cloud && window.Cloud.settled) res();
+    else window.addEventListener("cloud-ready", res, { once: true });
+  });
+  const utcDate = () => new Date().toISOString().slice(0, 10);
+  const cloudId = (params.get("c") || "").replace(/[^a-z0-9]/gi, "").slice(0, 20);
+  let challenge = params.get("seed") ? {
     seed: params.get("seed").slice(0, 24),
     region: REGIONS.includes(params.get("r")) ? params.get("r") : WORLD,
     mode: params.get("m") === "choice" ? "choice" : "pin",
@@ -112,13 +119,14 @@
   const startBtn = $("#btnStart");
   const startLabel = startBtn.textContent;
   let mapReady = false;
-  startBtn.disabled = true;
-  startBtn.textContent = "Laddar karta…";
-  map.on("load", () => {
-    mapReady = true;
-    startBtn.disabled = false;
-    startBtn.textContent = challenge ? "Anta utmaningen" : startLabel;
-  });
+  let challengeReady = !cloudId; // en sparad utmaning (?c=...) hämtas från Firebase först
+  function updateStartBtn() {
+    startBtn.disabled = !(mapReady && challengeReady);
+    startBtn.textContent = !mapReady ? "Laddar karta…" : !challengeReady ? "Hämtar utmaning…"
+      : challenge ? "Anta utmaningen" : startLabel;
+  }
+  updateStartBtn();
+  map.on("load", () => { mapReady = true; updateStartBtn(); });
   const overlay = (features) => map.getSource("overlay")?.setData({ type: "FeatureCollection", features });
   const setTarget = (id) => map.setFilter("target", ["==", ["get", "id"], id || ""]);
   const PAD = { top: 80, bottom: 230, left: 24, right: 24 };
@@ -155,7 +163,9 @@
     $("#best").textContent = b ? `Ditt rekord (${mode === "pin" ? "kartläge" : "flervalsläge"}): ${b} poäng` : "";
   }
 
-  if (challenge) {
+  function applyChallenge() {
+    if (!challenge) return;
+    mode = challenge.mode;
     regionSel.value = challenge.region;
     roundsSel.value = String(challenge.n);
     [regionSel, roundsSel].forEach((el) => (el.disabled = true));
@@ -165,8 +175,53 @@
     banner.textContent = challenge.from
       ? `${challenge.from} utmanar dig!` + (challenge.score != null ? ` Slå ${challenge.score} poäng.` : "")
       : "Du har fått en utmaning – samma frågor som din kompis.";
+    $("#daily").hidden = true;
+    setMode(mode);
+    updateStartBtn();
   }
+  applyChallenge();
   setMode(mode);
+
+  // Sparad utmaning från Firebase (?c=ID)
+  if (cloudId) {
+    cloudReady.then(async () => {
+      const banner = $("#challengeBanner");
+      try {
+        if (!Cloud().enabled) throw new Error("no-cloud");
+        const c = await Cloud().getChallenge(cloudId);
+        if (!c) throw new Error("missing");
+        challenge = {
+          seed: String(c.seed).slice(0, 24),
+          region: REGIONS.includes(c.region) ? c.region : WORLD,
+          mode: c.mode === "choice" ? "choice" : "pin",
+          n: clamp(parseInt(c.n, 10) || 10, 5, 20),
+          from: String(c.name || "").slice(0, 20), score: null,
+          cloud: { kind: "challenge", id: cloudId },
+        };
+        applyChallenge();
+      } catch {
+        banner.hidden = false;
+        banner.textContent = "Utmaningen kunde inte hämtas. Du kan spela ett vanligt spel istället.";
+      }
+      challengeReady = true;
+      updateStartBtn();
+    });
+  }
+
+  // Dagens utmaning (kräver Firebase)
+  cloudReady.then(() => { if (Cloud().enabled && !challenge && !cloudId) $("#daily").hidden = false; });
+  $("#btnDaily").addEventListener("click", async () => {
+    if (!mapReady) return;
+    const date = utcDate(), ref = { kind: "daily", id: date };
+    const btn = $("#btnDaily");
+    btn.disabled = true;
+    try {
+      const mine = await Cloud().getMyResult(ref);
+      if (mine) { showBoardOnly(ref, mine.score); btn.disabled = false; return; }
+    } catch { /* gå vidare och låt spelaren spela */ }
+    btn.disabled = false;
+    begin({ seed: "daily-" + date, region: WORLD, mode: "pin", n: 10, from: "", score: null, cloud: ref });
+  });
 
   /* ---------- Spelet ---------- */
   let G = null;
@@ -188,12 +243,15 @@
   }
 
   function startGame() {
-    if (!mapReady) return;
+    if (!mapReady || !challengeReady) return;
+    begin(challenge
+      ? { ...challenge }
+      : { seed: newSeed(), region: regionSel.value, mode, n: parseInt(roundsSel.value, 10), from: "", score: null, cloud: null });
+  }
+
+  function begin(cfg) {
     const name = nameInp.value.trim().slice(0, 20);
     store.set("wc.name", name);
-    const cfg = challenge
-      ? { ...challenge }
-      : { seed: newSeed(), region: regionSel.value, mode, n: parseInt(roundsSel.value, 10), from: "", score: null };
     G = { cfg, name, rounds: buildRounds(cfg), i: 0, score: 0, results: [], phase: "idle", guess: null, markers: [] };
     $("#start").hidden = true;
     $("#end").hidden = true;
@@ -305,7 +363,56 @@
   }
 
   /* ---------- Slutskärm ---------- */
+  function renderBoard(el, ref) {
+    el.innerHTML = '<p class="tiny">Hämtar ställning…</p>';
+    return Cloud().watchBoard(ref, (rows) => {
+      const title = ref.kind === "daily" ? "Dagens topplista" : "Ställning";
+      el.innerHTML = `<h3>${title}</h3>` + (rows.length
+        ? `<ol class="board">${rows.map((r, i) => `<li class="${r.uid === Cloud().uid ? "me" : ""}">
+            <span class="rk">${i + 1}</span><span class="nm">${esc(r.name || "Anonym")}</span>
+            <span class="pts">${Number(r.score) || 0}</span></li>`).join("")}</ol>`
+        : '<p class="tiny">Inga resultat än.</p>');
+    }, () => { el.innerHTML = '<p class="tiny">Kunde inte hämta ställningen.</p>'; });
+  }
+
+  // Sparar resultatet online. Solospel blir en delbar utmaning (?c=ID) med live-ställning.
+  async function syncCloud() {
+    const board = $("#board"), shareBtn = $("#btnShare");
+    if (!Cloud().enabled) return;
+    let ref = G.cfg.cloud;
+    try {
+      if (!ref) {
+        const id = await Cloud().createChallenge(G.cfg, G.name);
+        ref = G.cfg.cloud = { kind: "challenge", id };
+        const u = new URL(location.href);
+        u.search = "";
+        u.searchParams.set("c", id);
+        G.cloudLink = u.toString();
+      }
+      try {
+        await Cloud().submitResult(ref, { name: G.name, score: G.score, details: G.results.map((r) => r.pts) });
+      } catch (e) { console.warn("Resultatet sparades inte (redan inskickat?)", e); }
+      renderBoard(board, ref);
+    } catch (e) {
+      console.warn("Online-sparning misslyckades", e);
+      board.innerHTML = '<p class="tiny">Kunde inte spara online – en länk med seed används istället.</p>';
+    }
+    if (shareBtn) shareBtn.disabled = false;
+  }
+
+  function showBoardOnly(ref, score) {
+    $("#start").hidden = true;
+    $("#endCard").innerHTML = `<h1>Du har redan spelat idag</h1>
+      <p class="sub">Din poäng i dagens utmaning: <b>${score}</b>. Kom tillbaka imorgon för en ny!</p>
+      <div id="board"></div>
+      <button id="btnAgain" class="secondary">Tillbaka</button>`;
+    $("#end").hidden = false;
+    $("#btnAgain").addEventListener("click", () => { location.href = location.pathname; });
+    renderBoard($("#board"), ref);
+  }
+
   function challengeLink() {
+    if (G.cloudLink) return G.cloudLink;
     const c = G.cfg, u = new URL(location.href);
     u.search = "";
     u.searchParams.set("seed", c.seed);
@@ -349,9 +456,12 @@
       <div class="score-big">${G.score}<small style="font-size:18px;color:var(--muted)"> / ${max}</small></div>
       ${isBest ? '<p class="res good">Nytt personligt rekord!</p>' : ""}${vs}
       <ul class="list">${rows}</ul>
-      <button id="btnShare" class="primary">${G.cfg.score != null ? "Skicka revansch" : "Utmana en kompis"}</button>
+      <div id="board"></div>
+      <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
       <button id="btnAgain" class="secondary">Spela igen</button>`;
     $("#end").hidden = false;
+    if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;
+    syncCloud();
     $("#btnAgain").addEventListener("click", () => {
       // starta nytt spel utan utmaningsparametrar
       location.href = location.pathname;
