@@ -57,6 +57,17 @@ synkas hela profilen via Firestore (`users/{uid}`: stats, bests, history, name).
 topplisteposter, resultat i utmaningar/dagens utmaning, inloggningskontot och lokala data. Resultat i avslutade duellrum kan ligga kvar.
 Googles e-postadress sparas inte i spelets databas. Kräver uppdaterade `firestore.rules`.
 
+## Kompisar och utmaningshistorik
+- **Kompisar** (kräver Google-inloggning): på **Min profil** finns **🤝 Bjud in en kompis**, som delar en länk (`?friend=UID`).
+  Kompisen öppnar länken, loggar in och trycker **Lägg till** – då blir ni kompisar direkt åt båda hållen
+  (`friendLinks/{uid1_uid2}`, utan server). Ett publikt visningsnamn (`publicProfiles/{uid}`) visar vem som bjuder in.
+  Kompisar kan tas bort från profilen.
+- **Topplistor** (överlevnad, tidsrace, dagens utmaning) har val **Alla | Kompisar** för inloggade.
+- **Utmaningar och dueller** på profilen: ställning för sparade utmaningar (live), **Dela** utmaningslänken igen,
+  och **Revansch** i duell (skapar ett nytt rum med samma läge och område).
+- Raderar du kontot tas även ditt publika namn och dina kompisskap bort.
+- Begränsning: den som känner ditt uid kan lägga till dig som kompis (du kan ta bort dem). Kräver uppdaterade `firestore.rules`.
+
 ## Repetition av missade länder
 Alla svar registreras lokalt i webbläsaren (`localStorage`). Länder du missar (kartläge: över ca 300 km från
 rätt plats, flerval: fel svar, duell: tiden gick ut) hamnar i en repetitionskö enligt Leitner-systemet:

@@ -365,6 +365,7 @@
       store.set("wc.name", name); store.set("wc.nameAt", String(nameAt));
       nameInp.value = name;
       await Cloud().saveProfile({ stats, name, nameAt, bests, history });
+      await Cloud().setPublicName(name || "Spelare").catch(() => {});
       updateReviewBox(); showBest();
       if (!$("#profile").hidden) renderProfile();
       acctMsg("Synkat ✓");
@@ -391,6 +392,8 @@
       renderAcct();
       if (acct.signedIn) await syncStats();
     } catch (e) { console.warn(e); renderAcct(); }
+    await loadFriends();
+    handleInvite();
   });
 
   /* ---------- Min profil ---------- */
@@ -413,9 +416,127 @@
       ? `${st.missed} missade länder · ${st.mastered} behärskade · ${st.due} redo att repeteras` : "Inga missade länder än.";
     const h = loadHistory();
     $("#profHistory").innerHTML = h.length ? h.map(histRow).join("") : "<li><span>Inga spel än.</span></li>";
+    renderFriends();
+    renderChallenges();
   }
   function openProfile() { $("#start").hidden = true; renderProfile(); $("#profile").hidden = false; }
   function closeProfile() { $("#profile").hidden = true; $("#start").hidden = false; updateReviewBox(); showBest(); }
+  /* ---------- Kompisar och utmaningshistorik ---------- */
+  let friends = []; // [{ uid, name, pid }]
+  const boxUnsubs = new Map();
+  const pageUrl = () => location.origin + location.pathname;
+  const fmtDate = (t) => new Date(t).toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+
+  async function shareLink(link, text) {
+    try { if (navigator.share) { await navigator.share({ title: "Världens huvudstäder", text, url: link }); return "shared"; } }
+    catch { return "cancel"; }
+    try { await navigator.clipboard.writeText(`${text} ${link}`); return "copied"; }
+    catch { window.prompt("Kopiera länken:", link); return "prompt"; }
+  }
+
+  async function loadFriends() {
+    if (!acct.signedIn || !Cloud().enabled) { friends = []; return; }
+    try { friends = await Cloud().listFriends(); } catch (e) { console.warn("Kunde inte hämta kompisar", e); }
+    if (!$("#profile").hidden) renderFriends();
+  }
+
+  function renderFriends() {
+    $("#profFriendsBox").hidden = !Cloud().enabled;
+    $("#btnInvite").disabled = !acct.signedIn;
+    $("#friendHint").textContent = acct.signedIn
+      ? "Skicka din inbjudningslänk. När kompisen öppnar den och loggar in blir ni kompisar och kan jämföra er på topplistorna."
+      : "Logga in med Google för att kunna lägga till kompisar.";
+    $("#profFriends").innerHTML = friends.length
+      ? friends.map((f) => `<li><span>${esc(f.name || "Spelare")}</span>` +
+        `<button type="button" class="miniback minibtn" data-pid="${esc(f.pid)}" aria-label="Ta bort kompis">✕</button></li>`).join("")
+      : "<li><span>Inga kompisar än.</span></li>";
+  }
+  $("#profFriends").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button[data-pid]");
+    if (!b || !window.confirm("Ta bort kompisen?")) return;
+    try {
+      await Cloud().removeFriend(b.dataset.pid);
+      friends = friends.filter((f) => f.pid !== b.dataset.pid);
+      renderFriends();
+    } catch (e) { console.warn(e); }
+  });
+  $("#btnInvite").addEventListener("click", async () => {
+    const uid = Cloud().uid;
+    if (!uid) return;
+    const r = await shareLink(`${pageUrl()}?friend=${uid}`, "Bli min kompis i Världens huvudstäder!");
+    if (r === "copied") $("#friendHint").textContent = "Länk kopierad – klistra in i chatten!";
+  });
+
+  // Inbjudan via ?friend=UID: visa vem som bjuder in och låt användaren acceptera
+  const inviteUid = (params.get("friend") || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
+  async function handleInvite() {
+    if (!inviteUid || !Cloud().enabled) return;
+    const banner = $("#friendBanner"), msg = $("#friendMsg"), btn = $("#btnFriendAdd");
+    banner.hidden = false; btn.hidden = true; msg.textContent = "Hämtar inbjudan…";
+    try {
+      const name = await Cloud().getPublicName(inviteUid);
+      if (!name) { msg.textContent = "Inbjudan kunde inte hittas. Kompisen behöver vara inloggad och ha synkat sin profil."; return; }
+      if (inviteUid === Cloud().uid) { msg.textContent = "Det här är din egen inbjudningslänk – skicka den till en kompis."; return; }
+      if (friends.some((f) => f.uid === inviteUid)) { msg.textContent = `Du och ${name} är redan kompisar ✓`; return; }
+      msg.textContent = `${name} vill bli din kompis!`;
+      btn.hidden = false;
+      btn.textContent = acct.signedIn ? `Lägg till ${name}` : `Logga in och lägg till ${name}`;
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          if (!acct.signedIn) { acct = await Cloud().signInGoogle(); renderAcct(); await syncStats(); await loadFriends(); }
+          await Cloud().addFriend(inviteUid);
+          await loadFriends();
+          msg.textContent = `Du och ${name} är nu kompisar ✓`;
+          btn.hidden = true;
+        } catch (e) { console.warn(e); msg.textContent = "Det gick inte att lägga till kompisen. Försök igen."; }
+        btn.disabled = false;
+      };
+    } catch (e) { console.warn(e); msg.textContent = "Inbjudan kunde inte hämtas."; }
+  }
+
+  // Utmaningar och dueller: ställning, dela länk och revansch
+  function renderChallenges() {
+    boxUnsubs.forEach((u) => u());
+    boxUnsubs.clear();
+    const rows = loadHistory().filter((e) => (e.ref && e.ref.k === "c") || e.o);
+    $("#profChallenges").innerHTML = rows.length ? rows.map((e) => {
+      const duel = e.o ? ` · duell mot ${esc(e.o)}${e.w === "w" ? " 🏆" : e.w === "l" ? " ✗" : e.w === "d" ? " 🤝" : ""}` : "";
+      const acts = [];
+      if (e.ref && e.ref.k === "c") {
+        acts.push(`<button type="button" class="miniback minibtn" data-act="board" data-t="${e.t}">Ställning</button>`,
+          `<button type="button" class="miniback minibtn" data-act="share" data-t="${e.t}">Dela</button>`);
+      }
+      if (e.o) acts.push(`<button type="button" class="miniback minibtn" data-act="rematch" data-t="${e.t}">Revansch</button>`);
+      return `<li class="chli"><div class="chhead"><span>${fmtDate(e.t)} · ${KIND_LABEL[e.k]} · ${esc(e.r.toLowerCase())}${duel} · ${histScore(e)}</span>` +
+        `<span class="acts">${acts.join("")}</span></div><div class="chboard" hidden></div></li>`;
+    }).join("") : "<li><span>Inga utmaningar eller dueller än.</span></li>";
+  }
+  $("#profChallenges").addEventListener("click", async (ev) => {
+    const b = ev.target.closest("button[data-act]");
+    if (!b) return;
+    const t = Number(b.dataset.t), e = loadHistory().find((x) => x.t === t);
+    if (!e) return;
+    if (b.dataset.act === "share" && e.ref) {
+      const r = await shareLink(`${pageUrl()}?c=${e.ref.id}`, "Kan du slå mig på världens huvudstäder?");
+      if (r === "copied") b.textContent = "Kopierad ✓";
+    } else if (b.dataset.act === "board" && e.ref) {
+      const box = b.closest("li").querySelector(".chboard");
+      if (!box.hidden) { box.hidden = true; const u = boxUnsubs.get(t); if (u) u(); boxUnsubs.delete(t); return; }
+      box.hidden = false;
+      boxUnsubs.set(t, renderBoard(box, { kind: "challenge", id: e.ref.id, title: "Ställning" }));
+    } else if (b.dataset.act === "rematch") {
+      b.disabled = true;
+      try {
+        const parallel = e.k === "survival" || e.k === "race";
+        const code = await Cloud().createRoom(
+          { seed: newSeed(), region: e.r, mode: e.k, n: parallel ? 10 : clamp(e.n || 10, 5, 20) }, getName() || "Spelare");
+        $("#profile").hidden = true;
+        openLobby(code);
+      } catch (err) { console.warn(err); b.textContent = "Misslyckades"; b.disabled = false; }
+    }
+  });
+
   $("#btnProfile").addEventListener("click", openProfile);
   $("#btnProfBack").addEventListener("click", closeProfile);
   $("#profName").addEventListener("change", () => setName($("#profName").value));
@@ -453,11 +574,13 @@
       if (acct.signedIn) {
         await Cloud().signOutUser();
         acct = { signedIn: false, name: "" };
+        friends = [];
         renderAcct();
       } else {
         acct = await Cloud().signInGoogle();
         renderAcct();
         await syncStats();
+        await loadFriends();
       }
     } catch (e) {
       console.warn(e);
@@ -1005,16 +1128,39 @@
   }
 
   /* ---------- Slutskärm ---------- */
+  // Topplista/ställning. För topplistor och dagens utmaning finns ett val: Alla | Kompisar.
+  let boardScope = store.get("wc.boardScope") === "friends" ? "friends" : "all";
   function renderBoard(el, ref) {
-    el.innerHTML = '<p class="tiny">Hämtar ställning…</p>';
-    return Cloud().watchBoard(ref, (rows) => {
+    const canScope = (ref.kind === "board" || ref.kind === "daily") && acct.signedIn;
+    let unsub = () => {}, dead = false, scope = canScope ? boardScope : "all";
+    const draw = (rows) => {
+      if (dead) return;
       const title = ref.title || (ref.kind === "daily" ? "Dagens topplista" : "Ställning");
-      el.innerHTML = `<h3>${title}</h3>` + (rows.length
+      const tabs = canScope
+        ? `<div class="seg boardtabs"><button type="button" data-s="all" class="${scope === "all" ? "on" : ""}">Alla</button>` +
+          `<button type="button" data-s="friends" class="${scope === "friends" ? "on" : ""}">Kompisar</button></div>` : "";
+      const list = rows.length
         ? `<ol class="board">${rows.map((r, i) => `<li class="${r.uid === Cloud().uid ? "me" : ""}">
             <span class="rk">${i + 1}</span><span class="nm">${esc(r.name || "Anonym")}</span>
             <span class="pts">${Number(r.score) || 0}</span></li>`).join("")}</ol>`
-        : '<p class="tiny">Inga resultat än.</p>');
-    }, () => { el.innerHTML = '<p class="tiny">Kunde inte hämta ställningen.</p>'; });
+        : `<p class="tiny">${scope === "friends" ? "Inga kompisresultat än." : "Inga resultat än."}</p>`;
+      el.innerHTML = `<h3>${esc(title)}</h3>${tabs}${list}`;
+      el.querySelectorAll(".boardtabs button").forEach((b) => b.addEventListener("click", () => {
+        boardScope = scope = b.dataset.s === "friends" ? "friends" : "all";
+        store.set("wc.boardScope", boardScope);
+        start();
+      }));
+    };
+    const start = () => {
+      unsub();
+      const opts = scope === "friends" ? { uids: [...friends.map((f) => f.uid), Cloud().uid].filter(Boolean) } : {};
+      unsub = Cloud().watchBoard(ref, draw, () => {
+        if (!dead) el.innerHTML = '<p class="tiny">Kunde inte hämta ställningen.</p>';
+      }, opts);
+    };
+    el.innerHTML = '<p class="tiny">Hämtar ställning…</p>';
+    start();
+    return () => { dead = true; unsub(); };
   }
 
   // Sparar resultatet online. Solospel blir en delbar utmaning (?c=ID) med live-ställning.
@@ -1218,5 +1364,5 @@
   });
 
   // Exponera för felsökning/test
-  window.__wc = { get G() { return G; }, map, km, pointsFor };
+  window.__wc = { get G() { return G; }, map, km, pointsFor, handleInvite, loadFriends };
 })();

@@ -4,6 +4,7 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function validName(v) { return v is string && v.size() <= 20; }
+    function nonAnon() { return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
 
     // Ett resultat: får bara skapas (aldrig ändras) och poängen måste vara rimlig.
     function validResult(maxScore) {
@@ -55,6 +56,34 @@ service cloud.firestore {
       allow update: if signedIn() && uid == request.auth.uid && validEntry()
         && request.resource.data.score > resource.data.score;
       allow delete: if signedIn() && uid == request.auth.uid;
+    }
+
+    // Publikt visningsnamn (för kompisinbjudningar). Bara namnet, inget annat.
+    match /publicProfiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if nonAnon() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'updatedAt'])
+        && validName(request.resource.data.name)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && uid == request.auth.uid;
+    }
+
+    // Kompisskap: ett dokument per par, id = sorterade uid:n. Båda parter kan läsa och ta bort det.
+    match /friendLinks/{pid} {
+      function otherUid() {
+        return request.resource.data.u[0] == request.auth.uid ? request.resource.data.u[1] : request.resource.data.u[0];
+      }
+      allow read: if signedIn() && request.auth.uid in resource.data.u;
+      allow create: if nonAnon()
+        && request.resource.data.keys().hasOnly(['u', 'createdAt'])
+        && request.resource.data.u is list && request.resource.data.u.size() == 2
+        && request.auth.uid in request.resource.data.u
+        && request.resource.data.u[0] < request.resource.data.u[1]
+        && pid == request.resource.data.u[0] + '_' + request.resource.data.u[1]
+        && exists(/databases/$(database)/documents/publicProfiles/$(otherUid()))
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && request.auth.uid in resource.data.u;
     }
 
     // Spelarprofil (namn, repetitionsstatistik, rekord, historik): bara för inloggade (Google), bara den egna.

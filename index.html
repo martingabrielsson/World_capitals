@@ -28,6 +28,10 @@
       <p class="sub">Lär dig var världens huvudstäder ligger – och utmana en kompis.</p>
 
       <div id="challengeBanner" class="banner" hidden></div>
+      <div id="friendBanner" class="banner" hidden>
+        <span id="friendMsg"></span>
+        <button id="btnFriendAdd" class="primary" type="button" hidden style="margin-top:10px"></button>
+      </div>
 
       <label class="field">Ditt namn
         <input id="name" maxlength="20" placeholder="Skriv ditt namn" autocomplete="nickname">
@@ -96,6 +100,16 @@
 
       <h3>Rekord</h3>
       <div id="profBests" class="statgrid"></div>
+
+      <div id="profFriendsBox" hidden>
+        <h3>Kompisar</h3>
+        <ul id="profFriends" class="list"></ul>
+        <p id="friendHint" class="tiny" style="text-align:left;margin:6px 0 8px"></p>
+        <button id="btnInvite" class="secondary" type="button" style="margin-top:0">🤝 Bjud in en kompis</button>
+      </div>
+
+      <h3>Utmaningar och dueller</h3>
+      <ul id="profChallenges" class="list"></ul>
 
       <h3>Repetition</h3>
       <p id="profReview" class="tiny" style="text-align:left;margin:0"></p>

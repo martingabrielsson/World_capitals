@@ -12,7 +12,7 @@ if (cfg && cfg.apiKey) {
     const [{ initializeApp }, authMod, fs] = await Promise.all([
       import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js"),
     ]);
-    const { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp } = fs;
+    const { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, where, documentId, collection, query, orderBy, limit, onSnapshot, serverTimestamp } = fs;
     const { getAuth, signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithCredential, signOut, deleteUser, reauthenticateWithPopup } = authMod;
     const app = initializeApp(cfg);
     const auth = getAuth(app);
@@ -68,13 +68,21 @@ if (cfg && cfg.apiKey) {
     };
 
     // Live-ställning, sorterad på poäng. Returnerar en avprenumerationsfunktion.
-    Cloud.watchBoard = (ref, cb, onError) => {
+    Cloud.watchBoard = (ref, cb, onError, opts = {}) => {
       let unsub = () => {};
       let cancelled = false;
       ensureUser().then(() => {
         if (cancelled) return;
-        const q = query(collection(db, ...resultsPath(ref)), orderBy("score", "desc"), limit(ref.kind === "daily" ? 10 : 20));
-        unsub = onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ uid: d.id, ...d.data() }))), onError);
+        const col = collection(db, ...resultsPath(ref));
+        // kompisfilter: hämta bara dessa spelares poster (högst 30) och sortera här
+        const q = opts.uids && opts.uids.length
+          ? query(col, where(documentId(), "in", opts.uids.slice(0, 30)))
+          : query(col, orderBy("score", "desc"), limit(ref.kind === "daily" ? 10 : 20));
+        unsub = onSnapshot(q, (snap) => {
+          const rows = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+          if (opts.uids && opts.uids.length) rows.sort((a, b) => (b.score || 0) - (a.score || 0));
+          cb(rows);
+        }, onError);
       }).catch(onError);
       return () => { cancelled = true; unsub(); };
     };
@@ -88,6 +96,39 @@ if (cfg && cfg.apiKey) {
       if (snap.exists() && prev >= score) return { updated: false, best: prev };
       await setDoc(ref, { name: name || "", score, updatedAt: serverTimestamp() });
       return { updated: true, best: score };
+    };
+
+    /* ----- Kompisar (kräver Google-inloggning) ----- */
+    // Publikt visningsnamn, så att en inbjuden kan se vem som bjuder in
+    Cloud.setPublicName = async (name) => {
+      const uid = await ensureUser();
+      await setDoc(doc(db, "publicProfiles", uid), { name: String(name || "").slice(0, 20), updatedAt: serverTimestamp() });
+    };
+    Cloud.getPublicName = async (uid) => {
+      await ensureUser();
+      const s = await getDoc(doc(db, "publicProfiles", uid));
+      return s.exists() ? s.data().name || "Spelare" : null;
+    };
+    // Kompisskap = ett dokument med båda uid:n (sorterade), så båda ser det utan någon server
+    Cloud.addFriend = async (otherUid) => {
+      const me = await ensureUser();
+      if (me === otherUid) throw new Error("self");
+      const u = me < otherUid ? [me, otherUid] : [otherUid, me];
+      await setDoc(doc(db, "friendLinks", `${u[0]}_${u[1]}`), { u, createdAt: serverTimestamp() });
+    };
+    Cloud.listFriends = async () => {
+      const me = await ensureUser();
+      const snap = await getDocs(query(collection(db, "friendLinks"), where("u", "array-contains", me)));
+      return Promise.all(snap.docs.map(async (d) => {
+        const other = d.data().u.find((x) => x !== me);
+        let name = "";
+        try { const p = await getDoc(doc(db, "publicProfiles", other)); name = p.exists() ? p.data().name : ""; } catch { /* namn saknas */ }
+        return { uid: other, name, pid: d.id };
+      }));
+    };
+    Cloud.removeFriend = async (pid) => {
+      await ensureUser();
+      await deleteDoc(doc(db, "friendLinks", pid));
     };
 
     /* ----- Konto + synkad statistik ----- */
@@ -152,6 +193,11 @@ if (cfg && cfg.apiKey) {
         if (ref && ref.k === "c") ops.push(deleteDoc(doc(db, "challenges", String(ref.id), "results", uid)));
         if (ref && ref.k === "d") ops.push(deleteDoc(doc(db, "daily", String(ref.id), "results", uid)));
       }
+      ops.push(deleteDoc(doc(db, "publicProfiles", uid)));
+      try {
+        const fl = await getDocs(query(collection(db, "friendLinks"), where("u", "array-contains", uid)));
+        fl.docs.forEach((d) => ops.push(deleteDoc(d.ref)));
+      } catch { /* inga kompisskap */ }
       const results = await Promise.allSettled(ops);
       // profildokumentet finns bara för inloggade; anonyma får avslag, vilket är väntat
       await deleteDoc(doc(db, "users", uid)).catch(() => {});
