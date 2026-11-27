@@ -986,7 +986,7 @@
           <button id="btnConfirm" class="primary" disabled>Bekräfta placering</button>`
         : `<div class="q">${rg.prompt}</div><h2>${esc(p.name)}</h2>
           <p class="hint">Klicka på ${rg.thing} på kartan. Du kan zooma och flytta kartan.</p>
-          <button id="btnConfirm" class="primary" disabled>Bekräfta val</button>`;
+          <button id="btnConfirm" class="primary" disabled>Bekräfta placering</button>`;
       $("#btnConfirm").addEventListener("click", confirmRegion);
     } else if (G.cfg.mode === "country") {
       panel.innerHTML = `${timerHtml}<div class="q">I vilket land ligger huvudstaden</div><h2>${esc(p.capital)}?</h2>
@@ -1024,7 +1024,8 @@
     } else if (isRegionMode(G.cfg.mode) && REGION_GAMES[G.cfg.mode].kind === "area") {
       const f = map.queryRenderedFeatures(e.point, { layers: ["reg-fill"] })[0];
       G.pick = f ? { id: f.properties.id, name: f.properties.name } : null;
-      $("#btnConfirm").textContent = G.pick ? `Bekräfta: ${G.pick.name}` : "Bekräfta (utanför kartan)";
+      // knappen får inte avslöja vilket område du klickat på (annars kan man "känna sig fram" till namnen)
+      $("#btnConfirm").textContent = "Bekräfta placering";
     }
     $("#btnConfirm").disabled = false;
   });
