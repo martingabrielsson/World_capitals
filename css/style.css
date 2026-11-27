@@ -87,6 +87,16 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .hudtime { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
 .hudtime.low { color: var(--bad); }
 
+/* Profil */
+#profile .card h3 { margin: 18px 0 6px; font-size: 14px; color: var(--muted); font-weight: 600; }
+#profile .list { max-height: 26vh; }
+.statgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--card-2);
+  border: 1px solid var(--line); border-radius: 10px; font-size: 13px; color: var(--muted); }
+.stat b { color: var(--accent); font-size: 18px; }
+button.danger { border-color: var(--bad); color: var(--bad); }
+#btnProfBack { margin-top: 12px; }
+
 /* Duell */
 .divider { margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 .duelrow { display: flex; gap: 8px; margin-top: 10px; }

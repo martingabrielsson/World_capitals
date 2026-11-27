@@ -12,8 +12,8 @@ if (cfg && cfg.apiKey) {
     const [{ initializeApp }, authMod, fs] = await Promise.all([
       import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js"),
     ]);
-    const { getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp } = fs;
-    const { getAuth, signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithCredential, signOut } = authMod;
+    const { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp } = fs;
+    const { getAuth, signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithCredential, signOut, deleteUser, reauthenticateWithPopup } = authMod;
     const app = initializeApp(cfg);
     const auth = getAuth(app);
     const db = getFirestore(app);
@@ -28,7 +28,7 @@ if (cfg && cfg.apiKey) {
       })();
       return userPromise;
     };
-    const userInfo = (u) => ({ signedIn: !!u && !u.isAnonymous, name: (u && (u.displayName || u.email)) || "", uid: u ? u.uid : null });
+    const userInfo = (u) => ({ signedIn: !!u && !u.isAnonymous, name: (u && u.displayName) || "", uid: u ? u.uid : null });
     const resultsPath = (ref) => (ref.kind === "daily" ? ["daily", ref.id, "results"]
       : ref.kind === "board" ? ["boards", ref.id, "entries"] : ["challenges", ref.id, "results"]);
     const randomId = () => {
@@ -123,15 +123,55 @@ if (cfg && cfg.apiKey) {
       Cloud.uid = null;
     };
 
-    Cloud.loadStats = async () => {
+    // Hela spelarprofilen: namn, repetitionsstatistik, rekord och historik
+    Cloud.loadProfile = async () => {
       const uid = await ensureUser();
       const s = await getDoc(doc(db, "users", uid));
-      return s.exists() ? s.data().stats || {} : {};
+      return s.exists() ? s.data() : {};
     };
 
-    Cloud.saveStats = async (stats, name) => {
+    Cloud.saveProfile = async ({ stats, name, nameAt, bests, history }) => {
       const uid = await ensureUser();
-      await setDoc(doc(db, "users", uid), { stats, name: String(name || "").slice(0, 100), updatedAt: serverTimestamp() });
+      await setDoc(doc(db, "users", uid), {
+        stats, bests, history, name: String(name || "").slice(0, 20), nameAt: Number(nameAt) || 0,
+        updatedAt: serverTimestamp(),
+      });
+    };
+
+    // Raderar det som tillhör mig: profil, topplisteposter och resultat i utmaningar/dagens utmaning.
+    // (Duellrum är tillfälliga och rensas inte härifrån.)
+    Cloud.deleteMyData = async (refs) => {
+      const uid = await ensureUser();
+      const ops = [];
+      for (const m of ["survival", "race"]) {
+        for (const r of ["world", "europa", "asien", "afrika", "nordamerika", "sydamerika", "oceanien"]) {
+          ops.push(deleteDoc(doc(db, "boards", `${m}-${r}`, "entries", uid)));
+        }
+      }
+      for (const ref of refs || []) {
+        if (ref && ref.k === "c") ops.push(deleteDoc(doc(db, "challenges", String(ref.id), "results", uid)));
+        if (ref && ref.k === "d") ops.push(deleteDoc(doc(db, "daily", String(ref.id), "results", uid)));
+      }
+      const results = await Promise.allSettled(ops);
+      // profildokumentet finns bara för inloggade; anonyma får avslag, vilket är väntat
+      await deleteDoc(doc(db, "users", uid)).catch(() => {});
+      const failed = results.filter((r) => r.status === "rejected").length;
+      if (failed) throw new Error(`${failed} poster kunde inte raderas`);
+    };
+
+    // Raderar själva inloggningskontot (Google kan kräva en ny inloggning först)
+    Cloud.deleteAuthUser = async () => {
+      const u = auth.currentUser;
+      if (!u) return;
+      try {
+        await deleteUser(u);
+      } catch (e) {
+        if (e.code !== "auth/requires-recent-login") throw e;
+        await reauthenticateWithPopup(u, new GoogleAuthProvider());
+        await deleteUser(u);
+      }
+      userPromise = null;
+      Cloud.uid = null;
     };
 
     /* ----- Realtidsduell: rum + svar ----- */

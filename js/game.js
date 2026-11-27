@@ -93,6 +93,75 @@
     return { missed: all.length, mastered: all.filter(([, e]) => e.box >= 3).length, due: dueIds().length };
   }
 
+  /* ---------- Profil: namn, rekord och historik (lokalt, synkas om man loggar in) ---------- */
+  const BEST_MODES = ["pin", "choice", "country", "survival", "race"];
+  const HISTORY_MAX = 50;
+  const KIND_LABEL = { pin: "📍 Placera huvudstad", choice: "🔤 Välj huvudstad", country: "🌍 Gissa landet",
+    survival: "❤️ Överlevnad", race: "⏱️ Tidsrace", daily: "📅 Dagens utmaning", review: "🔁 Repetition" };
+  const getName = () => (store.get("wc.name") || "").slice(0, 20);
+  function setName(n) {
+    n = String(n || "").trim().slice(0, 20);
+    if (n === getName()) return;
+    store.set("wc.name", n);
+    store.set("wc.nameAt", String(Date.now()));
+    nameInp.value = n;
+    const pn = $("#profName"); if (pn) pn.value = n;
+    scheduleSync();
+  }
+  function loadBests() {
+    const o = {};
+    for (const m of BEST_MODES) { const v = parseInt(store.get("wc.best." + m) || "0", 10); if (v > 0) o[m] = v; }
+    return o;
+  }
+  function cleanBests(raw) {
+    const o = {};
+    if (raw && typeof raw === "object") for (const m of BEST_MODES) { const v = Number(raw[m]); if (Number.isFinite(v) && v > 0) o[m] = Math.min(1e6, Math.round(v)); }
+    return o;
+  }
+  const mergeBests = (a, b) => { const o = { ...a }; for (const [m, v] of Object.entries(b)) if (!(o[m] >= v)) o[m] = v; return o; };
+  function cleanHistory(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const e of raw) {
+      if (!e || typeof e !== "object" || !Number.isFinite(e.t) || !KIND_LABEL[e.k]) continue;
+      const x = { t: Math.round(e.t), k: e.k, r: REGIONS.includes(e.r) ? e.r : WORLD,
+        s: Math.max(0, Math.min(1e6, Math.round(Number(e.s) || 0))), n: Math.max(0, Math.min(999, Math.round(Number(e.n) || 0))) };
+      if (Number.isFinite(e.c)) x.c = Math.max(0, Math.min(999, Math.round(e.c)));
+      if (typeof e.o === "string") x.o = e.o.slice(0, 20);
+      if (e.w === "w" || e.w === "l" || e.w === "d") x.w = e.w;
+      if (e.ref && (e.ref.k === "c" || e.ref.k === "d") && typeof e.ref.id === "string" && e.ref.id.length <= 24) x.ref = { k: e.ref.k, id: e.ref.id };
+      out.push(x);
+    }
+    return out.sort((a, b) => b.t - a.t).slice(0, HISTORY_MAX);
+  }
+  function loadHistory() { try { return cleanHistory(JSON.parse(store.get("wc.history") || "[]")); } catch { return []; } }
+  const saveHistory = (h) => store.set("wc.history", JSON.stringify(h.slice(0, HISTORY_MAX)));
+  function mergeHistory(a, b) {
+    const byT = new Map();
+    for (const e of [...b, ...a]) byT.set(e.t, { ...byT.get(e.t), ...e });
+    return [...byT.values()].sort((x, y) => y.t - x.t).slice(0, HISTORY_MAX);
+  }
+  function patchHistory(t, patch) {
+    const h = loadHistory(), e = h.find((x) => x.t === t);
+    if (e) { Object.assign(e, patch); saveHistory(h); scheduleSync(); }
+  }
+  // Loggar det avslutade spelet i historiken
+  function logGame() {
+    const c = G.cfg;
+    const kind = c.review ? "review" : c.survival ? "survival" : c.race ? "race"
+      : c.cloud && c.cloud.kind === "daily" ? "daily" : c.mode;
+    const e = { t: Date.now(), k: kind, r: c.region, s: G.score, n: G.results.length };
+    if (c.survival || c.race) e.c = G.correct;
+    if (c.duel) {
+      e.o = c.duel.oppName;
+      if (!c.duel.parallel && !G.abandoned) { const o = G.duel.oppScore; e.w = G.score > o ? "w" : G.score === o ? "d" : "l"; }
+    }
+    if (c.cloud) e.ref = { k: c.cloud.kind === "daily" ? "d" : "c", id: c.cloud.id };
+    G.histT = e.t;
+    saveHistory([e, ...loadHistory()]);
+    scheduleSync();
+  }
+
   /* ---------- Geometri ---------- */
   const polys = (g) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates);
   function bboxOf(ring) {
@@ -228,6 +297,7 @@
   const regionSel = $("#region"), roundsSel = $("#rounds"), nameInp = $("#name");
   REGIONS.forEach((r) => regionSel.add(new Option(r, r)));
   nameInp.value = store.get("wc.name") || "";
+  nameInp.addEventListener("change", () => setName(nameInp.value));
 
   function setMode(m) {
     mode = m;
@@ -264,31 +334,48 @@
   /* ---------- Konto + synk av statistik ---------- */
   let acct = { signedIn: false, name: "" };
   let syncTimer = null;
-  const acctMsg = (t) => { $("#acctInfo").textContent = t; };
+  let deleting = false;
+  const acctMsg = (t) => { $("#profAcctInfo").textContent = t; };
 
   function renderAcct() {
-    $("#btnAcct").textContent = acct.signedIn ? "☁️ Logga ut" : "☁️ Spara framsteg (logga in med Google)";
-    acctMsg(acct.signedIn ? `Inloggad som ${acct.name || "Google-konto"} – din statistik synkas mellan enheter.`
-      : "Logga in för att ta med din repetition till andra enheter.");
+    $("#btnAcct").textContent = acct.signedIn ? "☁️ Logga ut" : "☁️ Logga in med Google";
+    $("#profAcctInfo").textContent = acct.signedIn
+      ? `Inloggad${acct.name ? " som " + acct.name : ""} – profilen synkas mellan enheter.`
+      : "Du spelar anonymt. Logga in för att spara profilen och ta med den till andra enheter.";
+    $("#acctInfo").textContent = acct.signedIn ? "☁️ Inloggad – profilen synkas" : "Du spelar anonymt";
   }
 
-  // Hämtar molnets statistik, slår ihop med den lokala och skickar tillbaka resultatet.
+  // Hämtar molnets profil, slår ihop med den lokala (statistik, rekord, historik, namn) och sparar tillbaka.
   async function syncStats() {
+    if (deleting) return;
     try {
-      const remote = cleanStats(await Cloud().loadStats());
-      const merged = mergeStats(cleanStats(loadStats()), remote);
-      store.set(STATS_KEY, JSON.stringify(merged));
-      await Cloud().saveStats(merged, acct.name);
-      updateReviewBox();
-      acctMsg(`Synkat ✓ ${acct.name ? "(" + acct.name + ")" : ""}`);
+      const remote = await Cloud().loadProfile();
+      const stats = mergeStats(cleanStats(loadStats()), cleanStats(remote.stats));
+      const bests = mergeBests(loadBests(), cleanBests(remote.bests));
+      const history = mergeHistory(loadHistory(), cleanHistory(remote.history));
+      // namn: senast ändrade vinner; saknas namn helt föreslår vi förnamnet från Google
+      const rName = String(remote.name || "").slice(0, 20), rAt = Number(remote.nameAt) || 0;
+      const lAt = parseInt(store.get("wc.nameAt") || "0", 10);
+      let name = getName(), nameAt = lAt;
+      if (rName && (!name || rAt > lAt)) { name = rName; nameAt = rAt; }
+      if (!name && acct.name) { name = acct.name.split(" ")[0].slice(0, 20); nameAt = Date.now(); }
+      store.set(STATS_KEY, JSON.stringify(stats));
+      for (const [m, v] of Object.entries(bests)) store.set("wc.best." + m, String(v));
+      saveHistory(history);
+      store.set("wc.name", name); store.set("wc.nameAt", String(nameAt));
+      nameInp.value = name;
+      await Cloud().saveProfile({ stats, name, nameAt, bests, history });
+      updateReviewBox(); showBest();
+      if (!$("#profile").hidden) renderProfile();
+      acctMsg("Synkat ✓");
     } catch (e) {
       console.warn("Synk misslyckades", e);
-      acctMsg("Kunde inte synka just nu. Försöker igen vid nästa svar.");
+      acctMsg("Kunde inte synka just nu. Försöker igen vid nästa spel.");
     }
   }
   // Skickar uppdateringar till molnet med liten fördröjning (om man är inloggad)
   function scheduleSync() {
-    if (!acct.signedIn) return;
+    if (!acct.signedIn || deleting) return;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(syncStats, 3000);
   }
@@ -304,6 +391,59 @@
       renderAcct();
       if (acct.signedIn) await syncStats();
     } catch (e) { console.warn(e); renderAcct(); }
+  });
+
+  /* ---------- Min profil ---------- */
+  const histScore = (e) => (e.k === "survival" ? `${e.c ?? 0} ${e.c === 1 ? "land" : "länder"}`
+    : e.k === "race" ? `${e.s} p` : e.n ? `${e.s} / ${e.n * MAX_PTS}` : `${e.s} p`);
+  function histRow(e) {
+    const date = new Date(e.t).toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
+    const duel = e.o ? ` · duell mot ${esc(e.o)}${e.w === "w" ? " 🏆" : e.w === "l" ? " ✗" : e.w === "d" ? " 🤝" : ""}` : "";
+    return `<li><span>${date} · ${KIND_LABEL[e.k]} · ${esc(e.r.toLowerCase())}${duel}</span><span class="pts">${histScore(e)}</span></li>`;
+  }
+  function renderProfile() {
+    $("#profName").value = getName();
+    $("#profCloud").hidden = !Cloud().enabled;
+    renderAcct();
+    const b = loadBests();
+    $("#profBests").innerHTML = BEST_MODES.map((m) =>
+      `<div class="stat"><span>${KIND_LABEL[m]}</span><b>${b[m] ? b[m] + (m === "survival" ? " länder" : " p") : "–"}</b></div>`).join("");
+    const st = statsSummary();
+    $("#profReview").textContent = st.missed
+      ? `${st.missed} missade länder · ${st.mastered} behärskade · ${st.due} redo att repeteras` : "Inga missade länder än.";
+    const h = loadHistory();
+    $("#profHistory").innerHTML = h.length ? h.map(histRow).join("") : "<li><span>Inga spel än.</span></li>";
+  }
+  function openProfile() { $("#start").hidden = true; renderProfile(); $("#profile").hidden = false; }
+  function closeProfile() { $("#profile").hidden = true; $("#start").hidden = false; updateReviewBox(); showBest(); }
+  $("#btnProfile").addEventListener("click", openProfile);
+  $("#btnProfBack").addEventListener("click", closeProfile);
+  $("#profName").addEventListener("change", () => setName($("#profName").value));
+  renderAcct();
+
+  $("#btnDelete").addEventListener("click", async () => {
+    if (!window.confirm("Radera din profil, dina rekord, din statistik och dina topplisteposter? Det går inte att ångra.")) return;
+    const btn = $("#btnDelete"), msg = $("#profDelMsg");
+    btn.disabled = true; msg.textContent = "Raderar…";
+    deleting = true; clearTimeout(syncTimer); syncTimer = null;
+    try {
+      if (Cloud().enabled) {
+        await Cloud().deleteMyData(loadHistory().map((h) => h.ref).filter(Boolean));
+        await Cloud().deleteAuthUser();
+      }
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith("wc.")) localStorage.removeItem(k);
+        }
+      } catch { /* ignorera */ }
+      location.href = location.pathname;
+    } catch (e) {
+      console.warn(e);
+      deleting = false;
+      msg.textContent = `Kunde inte radera allt (${e.code || e.message}). Försök igen – logga ut och in först om det inte går.`;
+      btn.disabled = false;
+    }
   });
 
   $("#btnAcct").addEventListener("click", async () => {
@@ -433,7 +573,7 @@
 
   function begin(cfg) {
     const name = nameInp.value.trim().slice(0, 20);
-    store.set("wc.name", name);
+    setName(name);
     G = { cfg, name, rounds: buildRounds(cfg), i: 0, score: 0, results: [], phase: "idle", guess: null, markers: [] };
     $("#start").hidden = true;
     $("#end").hidden = true;
@@ -708,7 +848,7 @@
       const parallelMode = mode === "survival" || mode === "race";
       const cfg = { seed: newSeed(), region: regionSel.value, mode, n: parallelMode ? 10 : parseInt(roundsSel.value, 10) };
       const name = nameOrDefault();
-      store.set("wc.name", nameInp.value.trim());
+      setName(nameInp.value);
       const code = await Cloud().createRoom(cfg, name);
       duelMsg("");
       openLobby(code);
@@ -726,7 +866,7 @@
     const btn = $("#btnDuelJoin");
     btn.disabled = true; duelMsg("Går med…");
     try {
-      store.set("wc.name", nameInp.value.trim());
+      setName(nameInp.value);
       const { room, role } = await Cloud().joinRoom(code, nameOrDefault());
       duelMsg("");
       if (role === "host" && room.status !== "playing") openLobby(code);
@@ -846,6 +986,7 @@
     const surv = !!G.cfg.survival;
     const a = surv ? m.correct * 1e6 + m.score : m.score, b = surv ? o.correct * 1e6 + o.score : o.score;
     const fmt = (r) => (surv ? `${r.correct} ${r.correct === 1 ? "land" : "länder"}` : `${r.score} poäng`);
+    if (!G.duel.logged) { G.duel.logged = true; patchHistory(G.histT, { w: a > b ? "w" : a === b ? "d" : "l" }); }
     el.innerHTML = (a > b ? `🏆 Du vann duellen mot ${who}!` : a === b ? `🤝 Oavgjort mot ${who}.` : `😅 ${who} vann.`)
       + `<br>Du: <b>${fmt(m)}</b> · ${who}: <b>${fmt(o)}</b>`;
   }
@@ -885,6 +1026,7 @@
       if (!ref) {
         const id = await Cloud().createChallenge(G.cfg, G.name);
         ref = G.cfg.cloud = { kind: "challenge", id };
+        patchHistory(G.histT, { ref: { k: "c", id } });
         const u = new URL(location.href);
         u.search = "";
         u.searchParams.set("c", id);
@@ -976,6 +1118,7 @@
     $("#hud").hidden = true;
     map.easeTo({ center: [10, 25], zoom: 1.4, duration: 800 });
 
+    logGame();
     const max = G.rounds.length * MAX_PTS;
     const pct = G.score / max;
     const rank = pct > 0.9 ? "Geografimästare 🏆" : pct > 0.7 ? "Kartkunnig 🧭" : pct > 0.45 ? "På god väg 🌱" : "Nybörjare – öva mer! 📚";

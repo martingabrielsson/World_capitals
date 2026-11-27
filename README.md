@@ -48,13 +48,22 @@ Datamodell: `challenges/{id}` (seed, område, läge, antal) med `results/{uid}`,
 Resultat kan bara skapas (aldrig ändras), en per spelare. Poängen valideras mot max, men eftersom poängen
 räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en kompisapp.
 
+## Spelarprofil
+Knappen **👤 Min profil** på startskärmen samlar: visningsnamn (anges en gång och används överallt), rekord per läge,
+repetitionsstatistik och de senaste 50 spelen (med resultat i dueller). Allt ligger lokalt i webbläsaren; med Google-inloggning
+synkas hela profilen via Firestore (`users/{uid}`: stats, bests, history, name). Vid synk slås lokala och molndata ihop
+(högsta rekord, union av historik, senast ändrade namn, nyaste post per land i repetitionen).
+**Integritet:** profilsidan förklarar vad som sparas, och **Radera mitt konto och mina data** tar bort profilen,
+topplisteposter, resultat i utmaningar/dagens utmaning, inloggningskontot och lokala data. Resultat i avslutade duellrum kan ligga kvar.
+Googles e-postadress sparas inte i spelets databas. Kräver uppdaterade `firestore.rules`.
+
 ## Repetition av missade länder
 Alla svar registreras lokalt i webbläsaren (`localStorage`). Länder du missar (kartläge: över ca 300 km från
 rätt plats, flerval: fel svar, duell: tiden gick ut) hamnar i en repetitionskö enligt Leitner-systemet:
 fel svar → direkt igen, rätt svar → tillbaka efter 1, 3, 7, 14 och 30 dagar. Knappen **🔁 Repetera missade länder**
 på startskärmen spelar de länder som är dags att repetera (mest försenade först).
 
-**Synk mellan enheter:** knappen **☁️ Spara framsteg** loggar in med Google (kopplas till det anonyma kontot, så
+**Synk mellan enheter:** inloggning med Google (på **Min profil**) (kopplas till det anonyma kontot, så
 tidigare resultat behålls). Statistiken sparas då i `users/{uid}` i Firestore och slås ihop med lokala data
 (per land vinner den senast uppdaterade posten). Kräver att Google-inloggning är aktiverad i Firebase Console
 (Authentication → Sign-in method → Google) och att reglerna i `firestore.rules` är publicerade.

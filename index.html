@@ -58,8 +58,8 @@
         <button id="btnReview" class="secondary" type="button" disabled>🔁 Repetera missade länder</button>
         <p id="reviewInfo" class="tiny"></p>
       </div>
-      <div id="acct" hidden>
-        <button id="btnAcct" class="secondary" type="button">☁️ Spara framsteg (logga in med Google)</button>
+      <div id="acct">
+        <button id="btnProfile" class="secondary" type="button">👤 Min profil</button>
         <p id="acctInfo" class="tiny"></p>
       </div>
       <div id="daily" hidden>
@@ -80,6 +80,43 @@
 
   <!-- Spelpanel -->
   <section id="panel" class="panel" hidden></section>
+
+  <!-- Min profil -->
+  <section id="profile" class="screen" hidden>
+    <div class="card">
+      <h1>👤 Min profil</h1>
+      <label class="field">Visningsnamn
+        <input id="profName" maxlength="20" placeholder="Ditt namn" autocomplete="nickname">
+      </label>
+
+      <div id="profCloud">
+        <button id="btnAcct" class="secondary" type="button">☁️ Logga in med Google</button>
+        <p id="profAcctInfo" class="tiny"></p>
+      </div>
+
+      <h3>Rekord</h3>
+      <div id="profBests" class="statgrid"></div>
+
+      <h3>Repetition</h3>
+      <p id="profReview" class="tiny" style="text-align:left;margin:0"></p>
+
+      <h3>Senaste spelen</h3>
+      <ul id="profHistory" class="list"></ul>
+
+      <h3>Integritet och dina data</h3>
+      <p class="tiny" style="text-align:left;margin:0">
+        Spelet sparar ditt visningsnamn, dina resultat och rekord, din repetitionsstatistik och dina senaste 50 spel.
+        Det ligger i din webbläsare. Om du loggar in med Google synkas det till spelets databas (Firebase), men din
+        e-postadress sparas inte där. Namn och poäng på topplistor, i utmaningar och i duell är synliga för andra spelare.
+        Knappen nedan raderar din profil, dina topplisteposter, dina resultat i utmaningar och dagens utmaning samt ditt konto.
+        Resultat i avslutade duellrum kan ligga kvar med ditt visningsnamn.
+      </p>
+      <button id="btnDelete" class="secondary danger" type="button">Radera mitt konto och mina data</button>
+      <p id="profDelMsg" class="tiny"></p>
+
+      <button id="btnProfBack" class="primary" type="button">Tillbaka</button>
+    </div>
+  </section>
 
   <!-- Duell-lobby -->
   <section id="lobby" class="screen" hidden>
