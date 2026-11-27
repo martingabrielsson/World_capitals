@@ -22,7 +22,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   background: rgba(18, 41, 63, .92); border: 1px solid var(--line); border-radius: 999px;
   backdrop-filter: blur(6px); font-size: 15px; }
 #hud .grow { flex: 1; }
-#hudBack { background: none; border: 0; color: var(--text); font: inherit; font-size: 20px; line-height: 1; padding: 0 6px 0 0; cursor: pointer; }
+#hudBack { background: none; border: 0; color: var(--text); font: inherit; font-size: 22px; line-height: 1; padding: 0 0 0 8px;
+  margin-left: 2px; cursor: pointer; border-left: 1px solid var(--line); }
 #hudBack:hover { color: var(--accent); }
 #hud b { color: var(--accent); }
 
@@ -192,7 +193,9 @@ html { -webkit-text-size-adjust: 100%; }
   #hud { font-size: 14px; gap: 2px 10px; padding: 7px 14px; flex-wrap: wrap; border-radius: 20px; }
   #hud > span { white-space: nowrap; }
   #hud .grow { display: none; }
-  #hud > span:nth-last-child(2) { margin-left: auto; }
+  #hud .hudscore { margin-left: auto; }
+  #hudBack { margin-left: 0; order: 1; }
+  #hudOpp { order: 2; flex-basis: 100%; } /* motståndaren på en egen rad, så att pilen alltid hamnar uppe till höger */
   .card { padding: 18px; }
   h1 { font-size: 22px; }
   h2 { font-size: 22px; }

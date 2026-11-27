@@ -55,9 +55,9 @@ flikar med ikon över text, inbyggda SVG-ikoner) med upp till fem flikar: **Min 
 Skapa rum använder läget och området som är valda på startskärmen. **Joina rum** öppnar ett litet fönster där du skriver namn och
 rumskod; en inbjudningslänk (`?room=KOD`) öppnar det med koden ifylld. Baren syns bara på startskärmen, inte under spel.
 **Topplista** (dagens topplista med val Alla | Kompisar) syns alltid, även innan du spelat, och **Dagens** döljs när du redan spelat dagens utmaning (märket `wc.dailyDone` sätts lokalt när du spelat klart, och vid start kontrolleras
-molnet så att det även gäller på en ny enhet när du är inloggad). I dagens utmaning finns en **←**-knapp i toppraden för att avsluta och
-gå tillbaka till huvudmenyn (med bekräftelse; svaren sparas inte och du kan spela den igen). Skärmen "Du har redan spelat idag" har en
-**Huvudmeny**-knapp.
+molnet så att det även gäller på en ny enhet när du är inloggad). I alla spel finns en **←**-knapp längst upp till höger i toppraden som tar dig tillbaka till huvudmenyn (med bekräftelse:
+svaren i spelet sparas inte, och i en duell blir kompisen kvar i rummet). Slutskärmen har en **Huvudmeny**-knapp, och skärmen
+"Du har redan spelat idag" likaså.
 
 ## Spelarprofil
 Knappen **👤 Min profil** på startskärmen samlar: visningsnamn (anges en gång och används överallt), rekord per läge,

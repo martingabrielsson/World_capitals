@@ -774,7 +774,7 @@
     $("#hudLives").hidden = !cfg.survival;
     $("#hudTime").hidden = !cfg.race;
     updateLives();
-    $("#hudBack").hidden = !(cfg.cloud && cfg.cloud.kind === "daily");
+    $("#hudBack").hidden = false; // pil tillbaka till huvudmenyn i alla spel
     $("#hudOpp").hidden = !cfg.duel;
     if (cfg.duel && cfg.duel.parallel) {
       // överlevnad/tidsrace i duell: båda spelar samma frågor i egen takt, resultaten jämförs på slutet
@@ -1233,7 +1233,7 @@
       clearTimer();
       clearInterval(G.raceTimer);
       clearMarkers();
-      if (G.duel && G.duel.unsub) G.duel.unsub();
+      if (G.duel) { clearTimeout(G.duel.waitTimer); if (G.duel.unsub) G.duel.unsub(); }
     }
     setTarget("");
     ["#end", "#panel", "#hud", "#lobby", "#profile"].forEach((s) => { $(s).hidden = true; });
@@ -1649,7 +1649,12 @@
   if (isIos && !standalone) $("#iosTip").hidden = false;
 
   $("#hudBack").addEventListener("click", () => {
-    if (!window.confirm("Avsluta dagens utmaning och gå till huvudmenyn? Dina svar sparas inte, och du kan spela den igen i dag.")) return;
+    if (!G || G.phase === "done") { toMainMenu(); return; }
+    const daily = G.cfg.cloud && G.cfg.cloud.kind === "daily";
+    const text = daily ? "Avsluta dagens utmaning och gå till huvudmenyn? Dina svar sparas inte, och du kan spela den igen i dag."
+      : G.cfg.duel ? "Lämna duellen och gå till huvudmenyn? Din kompis blir kvar i rummet."
+      : "Avsluta spelet och gå till huvudmenyn? Dina svar i det här spelet sparas inte.";
+    if (!window.confirm(text)) return;
     toMainMenu();
   });
 
