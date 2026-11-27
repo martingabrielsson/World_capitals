@@ -122,6 +122,7 @@
   let challengeReady = !cloudId; // en sparad utmaning (?c=...) hämtas från Firebase först
   function updateStartBtn() {
     startBtn.disabled = !(mapReady && challengeReady);
+    $("#btnDaily").disabled = !mapReady;
     startBtn.textContent = !mapReady ? "Laddar karta…" : !challengeReady ? "Hämtar utmaning…"
       : challenge ? "Anta utmaningen" : startLabel;
   }
@@ -391,7 +392,10 @@
       }
       try {
         await Cloud().submitResult(ref, { name: G.name, score: G.score, details: G.results.map((r) => r.pts) });
-      } catch (e) { console.warn("Resultatet sparades inte (redan inskickat?)", e); }
+      } catch (e) {
+        console.warn("Resultatet sparades inte (redan inskickat?)", e);
+        $("#boardNote").textContent = "Ditt första resultat i den här utmaningen är det som räknas.";
+      }
       renderBoard(board, ref);
     } catch (e) {
       console.warn("Online-sparning misslyckades", e);
@@ -456,7 +460,7 @@
       <div class="score-big">${G.score}<small style="font-size:18px;color:var(--muted)"> / ${max}</small></div>
       ${isBest ? '<p class="res good">Nytt personligt rekord!</p>' : ""}${vs}
       <ul class="list">${rows}</ul>
-      <div id="board"></div>
+      <div id="board"></div><p id="boardNote" class="tiny"></p>
       <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
       <button id="btnAgain" class="secondary">Spela igen</button>`;
     $("#end").hidden = false;
