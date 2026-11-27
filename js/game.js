@@ -660,7 +660,16 @@
   }
 
   // Dagens utmaning (kräver Firebase)
-  cloudReady.then(() => { if (Cloud().enabled && !challenge && !cloudId) $("#daily").hidden = false; });
+  const dailyDone = () => store.get("wc.dailyDone") === utcDate();
+  function markDailyDone() { store.set("wc.dailyDone", utcDate()); $("#daily").hidden = true; }
+  // Fliken Dagens visas bara om du inte redan spelat idag (kollas lokalt direkt och mot molnet efteråt)
+  async function checkDailyPlayed() {
+    if (!Cloud().enabled || challenge || cloudId) return;
+    $("#daily").hidden = dailyDone();
+    if (dailyDone()) return;
+    try { if (await Cloud().getMyResult({ kind: "daily", id: utcDate() })) markDailyDone(); } catch { /* visa fliken */ }
+  }
+  cloudReady.then(checkDailyPlayed);
   $("#btnDaily").addEventListener("click", async () => {
     if (!mapReady) return;
     const date = utcDate(), ref = { kind: "daily", id: date };
@@ -668,7 +677,7 @@
     btn.disabled = true;
     try {
       const mine = await Cloud().getMyResult(ref);
-      if (mine) { showBoardOnly(ref, mine.score); btn.disabled = false; return; }
+      if (mine) { markDailyDone(); showBoardOnly(ref, mine.score); btn.disabled = false; return; }
     } catch { /* gå vidare och låt spelaren spela */ }
     btn.disabled = false;
     begin({ seed: "daily-" + date, region: WORLD, mode: "pin", n: 10, from: "", score: null, cloud: ref });
@@ -761,6 +770,7 @@
     $("#hudLives").hidden = !cfg.survival;
     $("#hudTime").hidden = !cfg.race;
     updateLives();
+    $("#hudBack").hidden = !(cfg.cloud && cfg.cloud.kind === "daily");
     $("#hudOpp").hidden = !cfg.duel;
     if (cfg.duel && cfg.duel.parallel) {
       // överlevnad/tidsrace i duell: båda spelar samma frågor i egen takt, resultaten jämförs på slutet
@@ -1211,10 +1221,11 @@
   // Tillbaka till huvudmenyn (startskärmen där man väljer spel). Öppnades appen via en länk
   // laddas sidan om utan länkparametrar, annars återställs bara vyn.
   function toMainMenu() {
-    if (introLinks) { location.href = location.pathname + "?menu=1"; return; }
+    if (["c", "seed", "room", "friend"].some((k) => params.get(k))) { location.href = location.pathname + "?menu=1"; return; }
     try { endUnsub(); } catch { /* ignorera */ }
     endUnsub = () => {};
     if (G) {
+      G.phase = "done"; // så att kartklick inte placerar nålar efter att man lämnat spelet
       clearTimer();
       clearInterval(G.raceTimer);
       clearMarkers();
@@ -1222,7 +1233,7 @@
     }
     setTarget("");
     ["#end", "#panel", "#hud", "#lobby", "#profile"].forEach((s) => { $(s).hidden = true; });
-    ["#hudOpp", "#hudLives", "#hudTime"].forEach((s) => { $(s).hidden = true; });
+    ["#hudOpp", "#hudLives", "#hudTime", "#hudBack"].forEach((s) => { $(s).hidden = true; });
     $("#start").hidden = false;
     updateReviewBox();
     showBest();
@@ -1344,7 +1355,7 @@
     $("#endCard").innerHTML = `<h1>Du har redan spelat idag</h1>
       <p class="sub">Din poäng i dagens utmaning: <b>${score}</b>. Kom tillbaka imorgon för en ny!</p>
       <div id="board"></div>
-      <button id="btnAgain" class="secondary">Tillbaka</button>`;
+      <button id="btnAgain" class="secondary">Huvudmeny</button>`;
     $("#end").hidden = false;
     $("#btnAgain").addEventListener("click", toMainMenu);
     endUnsub = renderBoard($("#board"), ref);
@@ -1367,6 +1378,7 @@
     G.phase = "done";
     clearTimer();
     clearInterval(G.raceTimer);
+    $("#hudBack").hidden = true;
     $("#hudTime").hidden = true;
     $("#hudLives").hidden = true;
     if (G.duel && !G.duel.parallel) { clearTimeout(G.duel.waitTimer); if (G.duel.unsub) G.duel.unsub(); }
@@ -1378,6 +1390,7 @@
     map.easeTo({ center: [10, 25], zoom: 1.4, duration: 800 });
 
     logGame();
+    if (G.cfg.cloud && G.cfg.cloud.kind === "daily") markDailyDone();
     const max = G.rounds.length * MAX_PTS;
     const pct = G.score / max;
     const rank = pct > 0.9 ? "Geografimästare 🏆" : pct > 0.7 ? "Kartkunnig 🧭" : pct > 0.45 ? "På god väg 🌱" : "Nybörjare – öva mer! 📚";
@@ -1631,5 +1644,10 @@
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (isIos && !standalone) $("#iosTip").hidden = false;
 
-  window.__wc = { get G() { return G; }, map, km, pointsFor, handleInvite, loadFriends, buildRounds };
+  $("#hudBack").addEventListener("click", () => {
+    if (!window.confirm("Avsluta dagens utmaning och gå till huvudmenyn? Dina svar sparas inte, och du kan spela den igen i dag.")) return;
+    toMainMenu();
+  });
+
+  window.__wc = { get G() { return G; }, map, km, pointsFor, handleInvite, loadFriends, buildRounds, checkDailyPlayed };
 })();

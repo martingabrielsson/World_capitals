@@ -22,6 +22,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   background: rgba(18, 41, 63, .92); border: 1px solid var(--line); border-radius: 999px;
   backdrop-filter: blur(6px); font-size: 15px; }
 #hud .grow { flex: 1; }
+#hudBack { background: none; border: 0; color: var(--text); font: inherit; font-size: 20px; line-height: 1; padding: 0 6px 0 0; cursor: pointer; }
+#hudBack:hover { color: var(--accent); }
 #hud b { color: var(--accent); }
 
 /* Skärmar / kort */
