@@ -16,6 +16,40 @@
   const REGIONS = [WORLD, "Europa", "Asien", "Afrika", "Nordamerika", "Sydamerika", "Oceanien"];
   const MAX_PTS = 1000;
   const SCALE_KM = 500; // poängen halveras ungefär var 350:e km
+  const PIN_OK_PTS = 550; // ≥ 550 poäng (ca 300 km) räknas som "klarad" i kartläget
+
+  /* ---------- Repetition (Leitner-boxar, sparas lokalt) ---------- */
+  const STATS_KEY = "wc.stats";
+  const INTERVALS_DAYS = [0, 1, 3, 7, 14, 30]; // väntetid per box vid rätt svar
+  const DAY_MS = 864e5;
+  const FEAT_BY_ID = Object.fromEntries(FEATS.map((f) => [f.properties.id, f]));
+  function loadStats() {
+    try { const s = JSON.parse(store.get(STATS_KEY) || "{}"); return s && typeof s === "object" ? s : {}; }
+    catch { return {}; }
+  }
+  // Registrerar ett svar. Missade länder (miss > 0) hamnar i repetitionen tills de klarats flera gånger.
+  function recordResult(id, correct) {
+    const s = loadStats();
+    const e = s[id] || { box: 0, seen: 0, miss: 0, due: 0 };
+    e.seen++;
+    if (correct) e.box = Math.min(5, e.box + 1); else { e.box = 0; e.miss++; }
+    e.due = Date.now() + (correct ? INTERVALS_DAYS[e.box] * DAY_MS : 0);
+    s[id] = e;
+    store.set(STATS_KEY, JSON.stringify(s));
+    return e;
+  }
+  // Länder som är dags att repetera, mest försenade först
+  function dueIds() {
+    const now = Date.now();
+    return Object.entries(loadStats())
+      .filter(([id, e]) => FEAT_BY_ID[id] && e.miss > 0 && e.due <= now)
+      .sort((a, b) => a[1].due - b[1].due)
+      .map(([id]) => id);
+  }
+  function statsSummary() {
+    const all = Object.entries(loadStats()).filter(([id, e]) => FEAT_BY_ID[id] && e.miss > 0);
+    return { missed: all.length, mastered: all.filter(([, e]) => e.box >= 3).length, due: dueIds().length };
+  }
 
   /* ---------- Geometri ---------- */
   const polys = (g) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates);
@@ -123,6 +157,7 @@
   function updateStartBtn() {
     startBtn.disabled = !(mapReady && challengeReady);
     $("#btnDaily").disabled = !mapReady;
+    updateReviewBox();
     startBtn.textContent = !mapReady ? "Laddar karta…" : !challengeReady ? "Hämtar utmaning…"
       : challenge ? "Anta utmaningen" : startLabel;
   }
@@ -177,8 +212,18 @@
       ? `${challenge.from} utmanar dig!` + (challenge.score != null ? ` Slå ${challenge.score} poäng.` : "")
       : "Du har fått en utmaning – samma frågor som din kompis.";
     $("#daily").hidden = true;
+    $("#reviewBox").hidden = true;
     setMode(mode);
     updateStartBtn();
+  }
+
+  function updateReviewBox() {
+    const st = statsSummary();
+    $("#btnReview").disabled = !mapReady || st.due === 0;
+    $("#btnReview").textContent = st.due ? `🔁 Repetera missade länder (${st.due})` : "🔁 Repetera missade länder";
+    $("#reviewInfo").textContent = st.missed
+      ? `${st.missed} missade länder · ${st.mastered} behärskade · ${st.due ? st.due + " redo att repeteras" : "inget att repetera just nu 🎉"}`
+      : "Länder du missar sparas här så att du kan öva på dem.";
   }
   applyChallenge();
   setMode(mode);
@@ -227,10 +272,20 @@
   /* ---------- Spelet ---------- */
   let G = null;
 
+  $("#btnReview").addEventListener("click", () => {
+    if (!mapReady || !challengeReady) return;
+    const due = dueIds();
+    if (!due.length) return;
+    // de mest försenade först, sedan blandas ordningen
+    const ids = shuffle(due.slice(0, parseInt(roundsSel.value, 10)), mulberry32(xmur3(newSeed())));
+    begin({ seed: newSeed(), region: WORLD, mode, n: ids.length, from: "", score: null, cloud: null, review: true, ids });
+  });
+
   function buildRounds(cfg) {
     const rng = mulberry32(xmur3(`${cfg.seed}|${cfg.region}|${cfg.n}`));
     const pool = FEATS.filter((f) => cfg.region === WORLD || f.properties.continent === cfg.region);
-    const picks = shuffle(pool, rng).slice(0, Math.min(cfg.n, pool.length));
+    const picks = cfg.ids ? cfg.ids.map((id) => FEAT_BY_ID[id]).filter(Boolean)
+      : shuffle(pool, rng).slice(0, Math.min(cfg.n, pool.length));
     return picks.map((f) => {
       const p = f.properties;
       let options = null;
@@ -361,8 +416,17 @@
     const pts = pointsFor(d);
     G.results.push({ name: p.name, capital: p.capital, pts, km: Math.round(d) });
     const verdict = d < 50 ? "Mitt i prick!" : d < 300 ? "Mycket nära." : d < 1000 ? "Ganska nära." : "Långt ifrån.";
-    settle(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng`, pts, G.guess,
+    const rev = reviewNote(recordResult(p.id, pts >= PIN_OK_PTS), pts >= PIN_OK_PTS);
+    settle(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng${rev}`, pts, G.guess,
       { pts, km: Math.round(d), lng: G.guess[0], lat: G.guess[1] });
+  }
+
+  // Kort besked om repetitionen (visas bara i repetitionsläget)
+  function reviewNote(e, correct) {
+    if (!G.cfg.review) return "";
+    if (!correct) return '<br><span class="bad">↺ Dyker upp igen snart.</span>';
+    const d = INTERVALS_DAYS[e.box];
+    return `<br><span class="good">✓ Klarad</span> – dyker upp igen om ${d} ${d === 1 ? "dag" : "dagar"}.`;
   }
 
   // Vanligt spel: visa facit direkt. Duell: skicka svaret och vänta på kompisen.
@@ -379,14 +443,15 @@
     G.phase = "answered";
     clearTimer();
     G.results.push({ name: p.name, capital: p.capital, pts, ok, picked: text });
+    const rev = reviewNote(recordResult(p.id, ok), ok);
     document.querySelectorAll(".options button").forEach((b) => {
       b.disabled = true;
       if (b.textContent === p.capital) b.classList.add("right");
     });
     if (!ok) btn.classList.add("wrong");
     // visa resultat efter en kort stund så att svarsfärgerna hinner synas
-    setTimeout(() => settle(p, ok ? `<span class="good">Rätt!</span> <b>+${pts}</b> poäng`
-      : `<span class="bad">Fel.</span> Du svarade ${esc(text)}.`, pts, null, { pts, picked: String(text).slice(0, 40) }), 650);
+    setTimeout(() => settle(p, (ok ? `<span class="good">Rätt!</span> <b>+${pts}</b> poäng`
+      : `<span class="bad">Fel.</span> Du svarade ${esc(text)}.`) + rev, pts, null, { pts, picked: String(text).slice(0, 40) }), 650);
   }
 
   function advance() {
@@ -506,6 +571,7 @@
     if (G.cfg.mode === "pin" && G.guess) { confirmPin(); return; }
     const p = G.rounds[G.i].p;
     G.results.push({ name: p.name, capital: p.capital, pts: 0, km: null, ok: false });
+    recordResult(p.id, false);
     duelFinishRound(p, '<span class="bad">Tiden gick ut.</span> <b>+0</b> poäng', 0, null, { pts: 0 });
   }
 
@@ -631,11 +697,18 @@
     const rank = pct > 0.9 ? "Geografimästare 🏆" : pct > 0.7 ? "Kartkunnig 🧭" : pct > 0.45 ? "På god väg 🌱" : "Nybörjare – öva mer! 📚";
     const key = "wc.best." + G.cfg.mode;
     const prev = parseInt(store.get(key) || "0", 10);
-    const isBest = G.score > prev && G.rounds.length === 10;
+    const isBest = !G.cfg.review && G.score > prev && G.rounds.length === 10;
     if (isBest) store.set(key, String(G.score));
 
     let vs = "";
-    if (G.cfg.duel) {
+    let title = rank;
+    if (G.cfg.review) {
+      const ok = G.results.filter((r) => (G.cfg.mode === "pin" ? r.pts >= PIN_OK_PTS : r.ok)).length;
+      const left = statsSummary().due;
+      title = "Repetition klar 🔁";
+      vs = `<div class="vs">Du klarade <b>${ok}</b> av ${G.results.length}. ` +
+        (left ? `${left} länder återstår att repetera.` : "Inget mer att repetera just nu 🎉") + "</div>";
+    } else if (G.cfg.duel) {
       const o = G.duel.oppScore, who = esc(G.cfg.duel.oppName);
       vs = G.abandoned ? `<div class="vs">⚠️ Duellen avbröts – ${who} svarade inte. Du: ${G.score}, ${who}: ${o}.</div>`
         : G.score > o ? `<div class="vs">🏆 Du vann duellen mot ${who}! (${G.score} mot ${o})</div>`
@@ -653,7 +726,7 @@
       return `<li><span>${esc(r.name)} – ${esc(r.capital)}</span><span>${detail}</span><span class="pts">${r.pts}</span>${opp}</li>`;
     }).join("");
 
-    $("#endCard").innerHTML = `<h1>${esc(rank)}</h1>
+    $("#endCard").innerHTML = `<h1>${esc(title)}</h1>
       <div class="score-big">${G.score}<small style="font-size:18px;color:var(--muted)"> / ${max}</small></div>
       ${isBest ? '<p class="res good">Nytt personligt rekord!</p>' : ""}${vs}
       <ul class="list">${rows}</ul>
@@ -661,7 +734,7 @@
       <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
       <button id="btnAgain" class="secondary">Spela igen</button>`;
     $("#end").hidden = false;
-    if (G.cfg.duel) { $("#btnShare").hidden = true; $("#boardNote").hidden = true; }
+    if (G.cfg.duel || G.cfg.review) { $("#btnShare").hidden = true; $("#boardNote").hidden = true; }
     else {
       if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;
       syncCloud();

@@ -39,6 +39,13 @@ Datamodell: `challenges/{id}` (seed, område, läge, antal) med `results/{uid}`,
 Resultat kan bara skapas (aldrig ändras), en per spelare. Poängen valideras mot max, men eftersom poängen
 räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en kompisapp.
 
+## Repetition av missade länder
+Alla svar registreras lokalt i webbläsaren (`localStorage`). Länder du missar (kartläge: över ca 300 km från
+rätt plats, flerval: fel svar, duell: tiden gick ut) hamnar i en repetitionskö enligt Leitner-systemet:
+fel svar → direkt igen, rätt svar → tillbaka efter 1, 3, 7, 14 och 30 dagar. Knappen **🔁 Repetera missade länder**
+på startskärmen spelar de länder som är dags att repetera (mest försenade först). Statistiken följer inte med
+mellan enheter (ännu).
+
 ## Realtidsduell
 Skapa ett rum (startskärmen → **Duell i realtid**), skicka rumskoden eller länken (`?room=KOD`) till en kompis.
 Båda spelar samma frågor samtidigt. Varje fråga har 30 sekunders gräns. När båda har svarat visas facit
@@ -49,6 +56,7 @@ med bådas placeringar och poäng. Datamodell: `rooms/{kod}` med `answers/{uid}_
 1. ✅ MVP: kartläge, flervalsläge, seed-utmaningar
 2. ✅ Firebase: anonym inloggning, sparade utmaningar, live-ställning, dagens utmaning
 3. ✅ Realtidsduell (rum med kod, 30 s per fråga)
-4. Repetition av missade länder, fler lägen
+4. ✅ Repetition av missade länder (Leitner, lokalt)
+5. Synka statistik mellan enheter (Firestore), fler lägen
 
 Kartdata: Natural Earth. Kartbibliotek: MapLibre GL JS (BSD-3).
