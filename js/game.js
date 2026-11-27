@@ -661,8 +661,8 @@
 
   // Dagens utmaning (kräver Firebase)
   const dailyDone = () => store.get("wc.dailyDone") === utcDate();
-  // Har du inte spelat idag visas Dagens; har du det byts den mot Topplista (dagens topplista)
-  const syncDailyTabs = () => { const done = dailyDone(); $("#daily").hidden = done; $("#tabDailyBoard").hidden = !done; };
+  // Topplista (dagens topplista) visas alltid; Dagens döljs när du redan spelat idag
+  const syncDailyTabs = () => { $("#daily").hidden = dailyDone(); $("#tabDailyBoard").hidden = false; };
   function markDailyDone() { store.set("wc.dailyDone", utcDate()); syncDailyTabs(); }
   $("#tabDailyBoard").addEventListener("click", () =>
     showLeaderboard({ kind: "daily", id: utcDate(), title: "Dagens utmaning " + utcDate() }));

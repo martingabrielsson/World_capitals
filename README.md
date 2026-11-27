@@ -50,11 +50,11 @@ räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en
 
 ## Meny längst ned
 Startskärmen har en genomskinlig, rundad och flytande bar längst ned (`#tabbar`, layout efter appen Yrvaken: max 380 px, lika stora
-flikar med ikon över text, inbyggda SVG-ikoner) med fyra flikar: **Min profil**, **Dagens** (dagens utmaning), **Skapa rum** och
+flikar med ikon över text, inbyggda SVG-ikoner) med upp till fem flikar: **Min profil**, **Dagens** (dagens utmaning), **Topplista**, **Skapa rum** och
 **Joina rum**. Dagens, Skapa rum och Joina rum kräver Firebase och visas bara då (och inte när appen öppnats via en utmaningslänk).
 Skapa rum använder läget och området som är valda på startskärmen. **Joina rum** öppnar ett litet fönster där du skriver namn och
 rumskod; en inbjudningslänk (`?room=KOD`) öppnar det med koden ifylld. Baren syns bara på startskärmen, inte under spel.
-**Dagens** byts mot **Topplista** (dagens topplista med val Alla | Kompisar) när du redan spelat dagens utmaning (märket `wc.dailyDone` sätts lokalt när du spelat klart, och vid start kontrolleras
+**Topplista** (dagens topplista med val Alla | Kompisar) syns alltid, även innan du spelat, och **Dagens** döljs när du redan spelat dagens utmaning (märket `wc.dailyDone` sätts lokalt när du spelat klart, och vid start kontrolleras
 molnet så att det även gäller på en ny enhet när du är inloggad). I dagens utmaning finns en **←**-knapp i toppraden för att avsluta och
 gå tillbaka till huvudmenyn (med bekräftelse; svaren sparas inte och du kan spela den igen). Skärmen "Du har redan spelat idag" har en
 **Huvudmeny**-knapp.
