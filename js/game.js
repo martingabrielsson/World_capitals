@@ -661,11 +661,15 @@
 
   // Dagens utmaning (kräver Firebase)
   const dailyDone = () => store.get("wc.dailyDone") === utcDate();
-  function markDailyDone() { store.set("wc.dailyDone", utcDate()); $("#daily").hidden = true; }
-  // Fliken Dagens visas bara om du inte redan spelat idag (kollas lokalt direkt och mot molnet efteråt)
+  // Har du inte spelat idag visas Dagens; har du det byts den mot Topplista (dagens topplista)
+  const syncDailyTabs = () => { const done = dailyDone(); $("#daily").hidden = done; $("#tabDailyBoard").hidden = !done; };
+  function markDailyDone() { store.set("wc.dailyDone", utcDate()); syncDailyTabs(); }
+  $("#tabDailyBoard").addEventListener("click", () =>
+    showLeaderboard({ kind: "daily", id: utcDate(), title: "Dagens utmaning " + utcDate() }));
+  // Kollas lokalt direkt och mot molnet efteråt (så att det gäller även på en ny enhet)
   async function checkDailyPlayed() {
     if (!Cloud().enabled || challenge || cloudId) return;
-    $("#daily").hidden = dailyDone();
+    syncDailyTabs();
     if (dailyDone()) return;
     try { if (await Cloud().getMyResult({ kind: "daily", id: utcDate() })) markDailyDone(); } catch { /* visa fliken */ }
   }
@@ -1337,7 +1341,7 @@
   function showLeaderboard(ref) {
     $("#start").hidden = true;
     $("#endCard").innerHTML = `<h1>🏆 Topplista</h1><div id="board"></div>
-      <button id="btnBack" class="secondary">Tillbaka</button>`;
+      <button id="btnBack" class="secondary">Huvudmeny</button>`;
     $("#end").hidden = false;
     const unsub = renderBoard($("#board"), ref);
     $("#btnBack").addEventListener("click", () => { unsub(); $("#end").hidden = true; $("#start").hidden = false; });
