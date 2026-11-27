@@ -1181,6 +1181,29 @@
   }
 
   /* ---------- Slutskärm ---------- */
+  let endUnsub = () => {};
+
+  // Tillbaka till huvudmenyn (startskärmen där man väljer spel). Öppnades appen via en länk
+  // laddas sidan om utan länkparametrar, annars återställs bara vyn.
+  function toMainMenu() {
+    if (introLinks) { location.href = location.pathname + "?menu=1"; return; }
+    try { endUnsub(); } catch { /* ignorera */ }
+    endUnsub = () => {};
+    if (G) {
+      clearTimer();
+      clearInterval(G.raceTimer);
+      clearMarkers();
+      if (G.duel && G.duel.unsub) G.duel.unsub();
+    }
+    setTarget("");
+    ["#end", "#panel", "#hud", "#lobby", "#profile"].forEach((s) => { $(s).hidden = true; });
+    ["#hudOpp", "#hudLives", "#hudTime"].forEach((s) => { $(s).hidden = true; });
+    $("#start").hidden = false;
+    updateReviewBox();
+    showBest();
+    updateBoardBtn();
+    map.easeTo({ center: [10, 25], zoom: 1.4, duration: 600 });
+  }
   // Topplista/ställning. Topplistor har val Veckan | Alltid, och (för inloggade) Alla | Kompisar.
   let boardScope = store.get("wc.boardScope") === "friends" ? "friends" : "all";
   let boardPeriod = store.get("wc.boardPeriod") === "all" ? "all" : "week";
@@ -1246,7 +1269,7 @@
         console.warn("Resultatet sparades inte (redan inskickat?)", e);
         $("#boardNote").textContent = "Ditt första resultat i den här utmaningen är det som räknas.";
       }
-      renderBoard(board, ref);
+      endUnsub = renderBoard(board, ref);
     } catch (e) {
       console.warn("Online-sparning misslyckades", e);
       board.innerHTML = '<p class="tiny">Kunde inte spara online – en länk med seed används istället.</p>';
@@ -1271,7 +1294,7 @@
       console.warn("Kunde inte skicka in till topplistan", e);
       $("#boardNote").textContent = "Kunde inte skicka in resultatet till topplistan.";
     }
-    renderBoard($("#board"), ref);
+    endUnsub = renderBoard($("#board"), ref);
   }
 
   // Topplista från startskärmen
@@ -1298,8 +1321,8 @@
       <div id="board"></div>
       <button id="btnAgain" class="secondary">Tillbaka</button>`;
     $("#end").hidden = false;
-    $("#btnAgain").addEventListener("click", () => { location.href = location.pathname; });
-    renderBoard($("#board"), ref);
+    $("#btnAgain").addEventListener("click", toMainMenu);
+    endUnsub = renderBoard($("#board"), ref);
   }
 
   function challengeLink() {
@@ -1391,7 +1414,7 @@
       <ul class="list">${rows}</ul>
       <div id="board"></div><p id="boardNote" class="tiny"></p>
       <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
-      <button id="btnAgain" class="secondary">Spela igen</button>`;
+      <button id="btnAgain" class="secondary">Huvudmeny</button>`;
     $("#end").hidden = false;
     if (G.cfg.duel || G.cfg.review || G.cfg.survival || G.cfg.race) {
       $("#btnShare").hidden = true;
@@ -1403,10 +1426,7 @@
       if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;
       syncCloud();
     }
-    $("#btnAgain").addEventListener("click", () => {
-      // starta nytt spel utan utmaningsparametrar
-      location.href = location.pathname;
-    });
+    $("#btnAgain").addEventListener("click", toMainMenu);
     $("#btnShare").addEventListener("click", async () => {
       const link = challengeLink();
       const text = `Kan du slå mig på världens huvudstäder? Jag fick ${G.score} poäng.`;
@@ -1439,7 +1459,8 @@
   ];
   const SPLASH_HOPS = 3, HOP_MS = 1000, HOLD_MS = 700;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const introLinks = ["c", "seed", "room", "friend"].some((k) => params.get(k));
+  const introLinks = ["c", "seed", "room", "friend", "menu"].some((k) => params.get(k));
+  if (params.get("menu")) history.replaceState(null, "", location.pathname);
   let introDone = false, splashDone = false, hopMarker = null, splashRaf = 0;
 
   function clearHop() {
