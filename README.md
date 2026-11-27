@@ -14,7 +14,8 @@ Helt gratis stack: MapLibre GL + Natural Earth (inga kartleverantörer, inga API
 - **🏙️ Svenska städer** – placera Sveriges 15 största städer (tätorter) på kartan; landskapsgränserna visas som orientering.
   Poäng efter avstånd (ca 80 km halvering). Städerna: Stockholm, Göteborg, Malmö, Uppsala, Västerås, Örebro, Linköping,
   Helsingborg, Jönköping, Norrköping, Lund, Umeå, Gävle, Borås och Södertälje.
-  De tre lägena är solospel (ingen duell, utmaning eller repetition ännu), har egna rekord och syns i profilens historik.
+  De tre lägena har egna rekord och syns i profilens historik. De kan spelas som **duell** (runda för runda, 30 s per fråga),
+  men inte som sparad utmaning eller i repetitionen ännu.
   Kartdata laddas först när läget väljs (`data/usa.js`, `data/landskap.js`, `data/se_cities.js`) och genereras av
   `node scripts/build-regions.mjs` från Natural Earth (stater) och perliedman/svenska-landskap (CC0, Lantmäteriet).
 - **❤️ Överlevnad** – kartfrågor med tre liv. Över ca 300 km från rätt plats (under 550 poäng) kostar ett liv. Alla länder i
@@ -61,7 +62,7 @@ räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en
 Startskärmen har en genomskinlig, rundad och flytande bar längst ned (`#tabbar`, layout efter appen Yrvaken: max 380 px, lika stora
 flikar med ikon över text, inbyggda SVG-ikoner) med upp till fem flikar: **Min profil**, **Dagens** (dagens utmaning), **Topplista**, **Skapa rum** och
 **Joina rum**. Dagens, Skapa rum och Joina rum kräver Firebase och visas bara då (och inte när appen öppnats via en utmaningslänk).
-Skapa rum använder läget och området som är valda på startskärmen. **Joina rum** öppnar ett litet fönster där du skriver namn och
+**Skapa rum** öppnar ett fönster där du väljer spel (alla åtta lägen), område och antal frågor (förifyllt från startskärmen). **Joina rum** öppnar ett litet fönster där du skriver namn och
 rumskod; en inbjudningslänk (`?room=KOD`) öppnar det med koden ifylld. Baren syns bara på startskärmen, inte under spel.
 **Topplista** (dagens topplista med val Alla | Kompisar) syns alltid, även innan du spelat, och **Dagens** döljs när du redan spelat dagens utmaning (märket `wc.dailyDone` sätts lokalt när du spelat klart, och vid start kontrolleras
 molnet så att det även gäller på en ny enhet när du är inloggad). I alla spel finns en **←**-knapp längst upp till höger i toppraden som tar dig tillbaka till huvudmenyn (med bekräftelse:

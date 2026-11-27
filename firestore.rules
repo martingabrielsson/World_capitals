@@ -115,7 +115,7 @@ service cloud.firestore {
         && request.resource.data.status == 'waiting'
         && request.resource.data.seed is string && request.resource.data.seed.size() <= 24
         && request.resource.data.region in ['Hela världen', 'Europa', 'Asien', 'Afrika', 'Nordamerika', 'Sydamerika', 'Oceanien']
-        && request.resource.data.mode in ['pin', 'choice', 'country', 'survival', 'race']
+        && request.resource.data.mode in ['pin', 'choice', 'country', 'survival', 'race', 'usa', 'landskap', 'stader']
         && request.resource.data.n is int && request.resource.data.n >= 5 && request.resource.data.n <= 20
         && validName(request.resource.data.hostName)
         && request.resource.data.createdAt == request.time;

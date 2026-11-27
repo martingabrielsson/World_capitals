@@ -110,6 +110,28 @@
     </div>
   </section>
 
+  <!-- Skapa rum -->
+  <section id="createSheet" class="screen" hidden>
+    <div class="card">
+      <h1>Skapa rum</h1>
+      <p class="sub">Välj spel. Din kompis får en rumskod och spelar samma frågor som du.</p>
+      <div class="field">Spel
+        <div class="seg" id="cModeSeg"></div>
+      </div>
+      <div class="row">
+        <label class="field">Område
+          <select id="cRegion"></select>
+        </label>
+        <label class="field">Antal frågor
+          <select id="cRounds"><option>5</option><option selected>10</option><option>20</option></select>
+        </label>
+      </div>
+      <button id="btnCreateGo" class="primary" type="button">Skapa rum</button>
+      <p id="createMsg" class="tiny"></p>
+      <button id="btnCreateClose" class="secondary" type="button">Avbryt</button>
+    </div>
+  </section>
+
   <!-- Meny längst ned (syns på startskärmen) -->
   <nav id="tabbar" aria-label="Meny">
     <button id="btnProfile" class="tab" type="button">

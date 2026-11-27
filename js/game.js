@@ -62,6 +62,7 @@
   }
   // Registrerar ett svar. Missade länder (miss > 0) hamnar i repetitionen tills de klarats flera gånger.
   function recordResult(id, correct) {
+    if (!FEAT_BY_ID[id]) return { box: 0, seen: 0, miss: 0, due: 0 }; // bara länder ingår i repetitionen
     const s = loadStats();
     const e = s[id] || { box: 0, seen: 0, miss: 0, due: 0 };
     e.seen++;
@@ -812,6 +813,11 @@
     });
   }
 
+  // Bekräftar gissningen för det aktuella läget (används av tidsgränsen och Enter)
+  function confirmCurrent() {
+    (isRegionMode(G.cfg.mode) ? confirmRegion : G.cfg.mode === "country" ? confirmCountry : confirmPin)();
+  }
+
   function confirmRegion() {
     if (G.phase !== "guess" || !G.guess) return;
     const p = G.rounds[G.i].p, rg = REGION_GAMES[G.cfg.mode];
@@ -821,14 +827,16 @@
       const pts = Math.round(MAX_PTS * Math.exp(-d / rg.scaleKm));
       const verdict = d < 10 ? "Mitt i prick!" : d < 30 ? "Mycket nära." : d < 100 ? "Ganska nära." : "Långt ifrån.";
       G.results.push({ name: p.name, capital: "", pts, km: Math.round(d), ok: pts >= PIN_OK_PTS });
-      settle(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng`, pts, G.guess, {});
+      settle(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng`, pts, G.guess,
+        { pts, km: Math.round(d), lng: G.guess[0], lat: G.guess[1] });
     } else {
       // område: rätt om du klickat på rätt stat/landskap
       const ok = !!(G.pick && G.pick.id === p.id), pts = ok ? MAX_PTS : 0;
       G.results.push({ name: p.name, capital: "", pts, ok });
       setRegionTarget(p.id);
       settle(p, ok ? `<span class="good">Rätt!</span> <b>+${pts}</b> poäng`
-        : `<span class="bad">Fel.</span> Du valde ${esc(G.pick ? G.pick.name : "ingen del av kartan")}.`, pts, null, {});
+        : `<span class="bad">Fel.</span> Du valde ${esc(G.pick ? G.pick.name : "ingen del av kartan")}.`, pts, null,
+        { pts, lng: G.guess[0], lat: G.guess[1], picked: G.pick ? String(G.pick.name).slice(0, 40) : "" });
     }
   }
 
@@ -981,10 +989,10 @@
     if (isRegionMode(G.cfg.mode)) {
       const rg = REGION_GAMES[G.cfg.mode];
       panel.innerHTML = rg.kind === "point"
-        ? `<div class="q">Var ligger staden</div><h2>${esc(p.name)}?</h2>
+        ? `${timerHtml}<div class="q">Var ligger staden</div><h2>${esc(p.name)}?</h2>
           <p class="hint">Klicka på kartan där du tror att staden ligger. Du kan zooma och flytta kartan.</p>
           <button id="btnConfirm" class="primary" disabled>Bekräfta placering</button>`
-        : `<div class="q">${rg.prompt}</div><h2>${esc(p.name)}</h2>
+        : `${timerHtml}<div class="q">${rg.prompt}</div><h2>${esc(p.name)}</h2>
           <p class="hint">Klicka på ${rg.thing} på kartan. Du kan zooma och flytta kartan.</p>
           <button id="btnConfirm" class="primary" disabled>Bekräfta placering</button>`;
       $("#btnConfirm").addEventListener("click", confirmRegion);
@@ -1137,14 +1145,15 @@
   /* ---------- Realtidsduell ---------- */
   const DUEL_SECONDS = 30;   // tid att svara per fråga
   const DUEL_WAIT_MAX = 45;  // så länge väntar vi på kompisen innan man kan avsluta
-  // Meddelanden visas i Joina rum-arket om det är öppet, annars en kort ruta ovanför menyraden
+  // Meddelanden visas i det öppna arket (Joina rum / Skapa rum), annars en kort ruta ovanför menyraden
   const duelMsg = (t) => {
-    $("#duelMsg").textContent = t || "";
-    const open = !$("#joinSheet").hidden, bm = $("#barMsg");
+    const join = !$("#joinSheet").hidden, create = !$("#createSheet").hidden, bm = $("#barMsg");
+    $("#duelMsg").textContent = join ? t || "" : "";
+    $("#createMsg").textContent = create ? t || "" : "";
     clearTimeout(bm._t);
-    bm.textContent = open ? "" : t || "";
-    bm.hidden = open || !t;
-    if (t && !open) bm._t = setTimeout(() => { bm.hidden = true; }, 5000);
+    bm.textContent = join || create ? "" : t || "";
+    bm.hidden = join || create || !t;
+    if (t && !join && !create) bm._t = setTimeout(() => { bm.hidden = true; }, 5000);
   };
   const nameOrDefault = () => nameInp.value.trim().slice(0, 20) || "Spelare";
 
@@ -1160,22 +1169,59 @@
     }
   });
 
-  $("#btnDuelCreate").addEventListener("click", async () => {
+  /* ---------- Skapa rum: välj spel, område och antal frågor ---------- */
+  let cMode = "pin";
+  const parallelDuel = (m) => m === "survival" || m === "race"; // spelas i egen takt, alla länder i området
+  REGIONS.forEach((r) => $("#cRegion").add(new Option(r, r)));
+
+  function setCMode(m) {
+    cMode = m;
+    $("#cModeSeg").innerHTML = BEST_MODES.map((x) =>
+      `<button type="button" data-cmode="${x}" class="${x === m ? "on" : ""}">${KIND_LABEL[x]}</button>`).join("");
+    $("#cRegion").disabled = isRegionMode(m);          // stater/landskap/städer har egen karta
+    $("#cRounds").disabled = parallelDuel(m);          // överlevnad och tidsrace spelas tills liven/tiden är slut
+  }
+  $("#cModeSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-cmode]");
+    if (b) setCMode(b.dataset.cmode);
+  });
+
+  function openCreate() {
     if (!mapReady) return;
-    if (isRegionMode(mode)) { duelMsg("Det här spelläget går inte att spela som duell än. Välj ett annat läge på startskärmen."); return; }
-    const btn = $("#btnDuelCreate");
-    btn.disabled = true; duelMsg("Skapar rum…");
+    $("#cRegion").value = regionSel.value;
+    $("#cRounds").value = roundsSel.value;
+    setCMode(BEST_MODES.includes(mode) ? mode : "pin"); // utgår från valet på startskärmen
+    $("#createMsg").textContent = "";
+    $("#createSheet").hidden = false;
+    document.body.classList.add("sheet");
+  }
+  function closeCreate() {
+    $("#createSheet").hidden = true;
+    document.body.classList.remove("sheet");
+    $("#createMsg").textContent = "";
+  }
+  $("#btnDuelCreate").addEventListener("click", openCreate);
+  $("#btnCreateClose").addEventListener("click", closeCreate);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#createSheet").hidden) closeCreate(); });
+
+  $("#btnCreateGo").addEventListener("click", async () => {
+    const btn = $("#btnCreateGo");
+    btn.disabled = true;
+    duelMsg("Skapar rum…");
     try {
-      const parallelMode = mode === "survival" || mode === "race";
-      const cfg = { seed: newSeed(), region: regionSel.value, mode, n: parallelMode ? 10 : parseInt(roundsSel.value, 10) };
-      const name = nameOrDefault();
+      const cfg = {
+        seed: newSeed(), mode: cMode,
+        region: isRegionMode(cMode) ? WORLD : $("#cRegion").value,
+        n: parallelDuel(cMode) ? 10 : parseInt($("#cRounds").value, 10),
+      };
       setName(nameInp.value);
-      const code = await Cloud().createRoom(cfg, name);
+      const code = await Cloud().createRoom(cfg, nameOrDefault());
       duelMsg("");
+      closeCreate();
       openLobby(code);
     } catch (e) {
       console.warn(e);
-      duelMsg("Kunde inte skapa rummet. Har du publicerat de nya reglerna i Firestore?");
+      duelMsg("Kunde inte skapa rummet. Har du publicerat de senaste reglerna i Firestore?");
     }
     btn.disabled = false;
   });
@@ -1259,7 +1305,15 @@
         : { ...base, mode: "choice", n: 999, race: true, duel });
       return;
     }
-    begin({ ...base, mode: parseMode(room.mode), n: clamp(parseInt(room.n, 10) || 10, 5, 20), duel: { code, role, oppName } });
+    const n = clamp(parseInt(room.n, 10) || 10, 5, 20);
+    if (isRegionMode(room.mode)) {
+      // stater/landskap/städer: kartdata laddas först, sedan startar duellen
+      ensureRegionData(room.mode)
+        .then(() => begin({ ...base, region: WORLD, mode: room.mode, n, duel: { code, role, oppName } }))
+        .catch((e) => { console.warn(e); duelError("Kunde inte ladda kartdatan för duellen."); });
+      return;
+    }
+    begin({ ...base, mode: parseMode(room.mode), n, duel: { code, role, oppName } });
   }
 
   function clearTimer() { if (G && G.timer) { clearInterval(G.timer); G.timer = null; } }
@@ -1275,7 +1329,7 @@
   }
   function timeUp() {
     if (!G || G.phase !== "guess") return;
-    if (G.cfg.mode !== "choice" && G.guess) { (G.cfg.mode === "country" ? confirmCountry : confirmPin)(); return; }
+    if (G.cfg.mode !== "choice" && G.guess) { confirmCurrent(); return; }
     const p = G.rounds[G.i].p;
     G.results.push({ name: p.name, capital: p.capital, pts: 0, km: null, ok: false });
     recordResult(p.id, false);
@@ -1612,7 +1666,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !G) return;
     if (G.phase === "reveal") advance();
-    else if (G.phase === "guess" && G.cfg.mode !== "choice" && G.guess) (G.cfg.mode === "country" ? confirmCountry : confirmPin)();
+    else if (G.phase === "guess" && G.cfg.mode !== "choice" && G.guess) confirmCurrent();
   });
 
   // Exponera för felsökning/test
