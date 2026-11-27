@@ -1,0 +1,102 @@
+:root {
+  --bg: #0b1d2e;
+  --card: #12293f;
+  --card-2: #183552;
+  --text: #eaf2f9;
+  --muted: #9bb3c8;
+  --accent: #ffb703;
+  --good: #3ddc97;
+  --bad: #ff6b6b;
+  --line: #27465f;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#map { position: fixed; inset: 0; }
+[hidden] { display: none !important; }
+
+/* HUD */
+#hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; z-index: 5;
+  display: flex; gap: 12px; align-items: center; padding: 8px 14px; max-width: 520px; margin: 0 auto;
+  background: rgba(18, 41, 63, .92); border: 1px solid var(--line); border-radius: 999px;
+  backdrop-filter: blur(6px); font-size: 15px; }
+#hud .grow { flex: 1; }
+#hud b { color: var(--accent); }
+
+/* Skärmar / kort */
+.screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px;
+  background: rgba(7, 18, 29, .55); overflow: auto; }
+.card { width: min(480px, 100%); background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
+h1 { margin: 0 0 4px; font-size: 26px; }
+h2 { margin: 0; font-size: 26px; }
+.sub { margin: 0 0 16px; color: var(--muted); }
+.tiny { margin: 12px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+.banner { background: var(--card-2); border: 1px solid var(--accent); border-radius: 12px;
+  padding: 10px 14px; margin-bottom: 14px; }
+
+.field { display: block; margin-bottom: 14px; color: var(--muted); font-size: 14px; }
+.row { display: flex; gap: 12px; }
+.row .field { flex: 1; }
+input, select { width: 100%; margin-top: 6px; padding: 11px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #0e2236; color: var(--text); font: inherit; }
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:disabled, select:disabled { opacity: .6; }
+
+.seg { display: flex; gap: 8px; margin-top: 6px; }
+.seg button { flex: 1; padding: 11px 8px; border-radius: 10px; border: 1px solid var(--line);
+  background: #0e2236; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.seg button.on { border-color: var(--accent); background: var(--card-2); }
+.seg button:disabled { opacity: .6; cursor: default; }
+
+button.primary, button.secondary { width: 100%; padding: 13px 16px; border-radius: 12px; font: inherit;
+  font-weight: 650; cursor: pointer; border: 0; }
+button.primary { background: var(--accent); color: #231800; }
+button.primary:disabled { opacity: .4; cursor: not-allowed; }
+button.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--line); margin-top: 10px; }
+button:active:not(:disabled) { transform: translateY(1px); }
+
+/* Spelpanel */
+.panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom));
+  max-width: 520px; margin: 0 auto; background: rgba(18, 41, 63, .96); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 16px 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+.panel .q { color: var(--muted); font-size: 14px; }
+.panel .hint { margin: 4px 0 12px; color: var(--muted); font-size: 14px; }
+.panel .note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.panel .res { margin: 4px 0 12px; }
+.panel .res b { color: var(--accent); }
+.panel .good { color: var(--good); } .panel .bad { color: var(--bad); }
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.options button { padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card-2); color: var(--text); font: inherit; cursor: pointer; }
+.options button:hover:not(:disabled) { border-color: var(--accent); }
+.options button.right { background: #14553d; border-color: var(--good); }
+.options button.wrong { background: #5a2530; border-color: var(--bad); }
+.options button:disabled { cursor: default; }
+
+/* Slutskärm */
+.score-big { font-size: 44px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+.vs { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--card-2); }
+.list { margin: 14px 0; padding: 0; list-style: none; max-height: 34vh; overflow: auto;
+  border-top: 1px solid var(--line); }
+.list li { display: flex; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.list li span:first-child { flex: 1; }
+.list .pts { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* Kartnålar */
+.pin { width: 22px; height: 22px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg) translate(0, -4px);
+  border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+.pin.guess { background: var(--bad); }
+.pin.truth { background: var(--good); }
+.pin-label { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); white-space: nowrap;
+  background: #0b1d2e; color: #fff; border: 1px solid var(--good); border-radius: 8px; padding: 3px 8px;
+  font-size: 13px; font-weight: 600; pointer-events: none; }
+.maplibregl-ctrl-attrib { font-size: 11px; }
+
+@media (max-width: 420px) {
+  .card { padding: 18px; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Världens huvudstäder</title>
+  <meta name="description" content="Lär dig världens huvudstäder genom att placera dem på kartan. Utmana en kompis med samma frågor.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8D%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="map" aria-label="Världskarta"></div>
+
+  <header id="hud" hidden>
+    <span>Runda <b id="hudRound">1</b>/<span id="hudTotal">10</span></span>
+    <span class="grow"></span>
+    <span>Poäng <b id="hudScore">0</b></span>
+  </header>
+
+  <!-- Startskärm -->
+  <section id="start" class="screen">
+    <div class="card">
+      <h1>🌍 Världens huvudstäder</h1>
+      <p class="sub">Lär dig var världens huvudstäder ligger – och utmana en kompis.</p>
+
+      <div id="challengeBanner" class="banner" hidden></div>
+
+      <label class="field">Ditt namn
+        <input id="name" maxlength="20" placeholder="Skriv ditt namn" autocomplete="nickname">
+      </label>
+
+      <div class="field">Spelläge
+        <div class="seg" id="modeSeg">
+          <button type="button" data-mode="pin" class="on">📍 Placera på kartan</button>
+          <button type="button" data-mode="choice">🔤 Välj huvudstad</button>
+        </div>
+      </div>
+
+      <div class="row">
+        <label class="field">Område
+          <select id="region"></select>
+        </label>
+        <label class="field">Antal frågor
+          <select id="rounds"><option>5</option><option selected>10</option><option>20</option></select>
+        </label>
+      </div>
+
+      <button id="btnStart" class="primary">Starta spelet</button>
+      <p id="best" class="tiny"></p>
+    </div>
+  </section>
+
+  <!-- Spelpanel -->
+  <section id="panel" class="panel" hidden></section>
+
+  <!-- Slutskärm -->
+  <section id="end" class="screen" hidden>
+    <div class="card" id="endCard"></div>
+  </section>
+
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="data/world.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
