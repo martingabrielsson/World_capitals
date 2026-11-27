@@ -29,7 +29,8 @@ if (cfg && cfg.apiKey) {
       return userPromise;
     };
     const userInfo = (u) => ({ signedIn: !!u && !u.isAnonymous, name: (u && (u.displayName || u.email)) || "", uid: u ? u.uid : null });
-    const resultsPath = (ref) => (ref.kind === "daily" ? ["daily", ref.id, "results"] : ["challenges", ref.id, "results"]);
+    const resultsPath = (ref) => (ref.kind === "daily" ? ["daily", ref.id, "results"]
+      : ref.kind === "board" ? ["boards", ref.id, "entries"] : ["challenges", ref.id, "results"]);
     const randomId = () => {
       const b = crypto.getRandomValues(new Uint8Array(8));
       return Array.from(b, (x) => (x % 36).toString(36)).join("");
@@ -76,6 +77,17 @@ if (cfg && cfg.apiKey) {
         unsub = onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ uid: d.id, ...d.data() }))), onError);
       }).catch(onError);
       return () => { cancelled = true; unsub(); };
+    };
+
+    // Topplista (överlevnad/tidsrace): en bästa poäng per spelare. Skriver bara om poängen är bättre.
+    Cloud.submitBoardScore = async (boardId, name, score) => {
+      const uid = await ensureUser();
+      const ref = doc(db, "boards", boardId, "entries", uid);
+      const snap = await getDoc(ref);
+      const prev = snap.exists() ? snap.data().score : 0;
+      if (snap.exists() && prev >= score) return { updated: false, best: prev };
+      await setDoc(ref, { name: name || "", score, updatedAt: serverTimestamp() });
+      return { updated: true, best: score };
     };
 
     /* ----- Konto + synkad statistik ----- */

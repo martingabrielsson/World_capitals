@@ -29,6 +29,12 @@
     Afrika: [[-20, -37], [55, 38]], Nordamerika: [[-170, 5], [-50, 75]],
     Sydamerika: [[-85, -57], [-33, 14]], Oceanien: [[108, -48], [180, 8]],
   };
+  const REGION_SLUG = { [WORLD]: "world", Europa: "europa", Asien: "asien", Afrika: "afrika",
+    Nordamerika: "nordamerika", Sydamerika: "sydamerika", Oceanien: "oceanien" };
+  const boardRef = (kind, region) => ({
+    kind: "board", id: `${kind}-${REGION_SLUG[region] || "world"}`,
+    title: `Topplista – ${kind === "survival" ? "överlevnad" : "tidsrace"}, ${region.toLowerCase()}`,
+  });
   const PIN_OK_PTS = 550; // ≥ 550 poäng (ca 300 km) räknas som "klarad" i kartläget
 
   /* ---------- Repetition (Leitner-boxar, sparas lokalt) ---------- */
@@ -228,6 +234,7 @@
     document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
     roundsSel.disabled = !!challenge || m === "survival" || m === "race"; // spelas tills liven/tiden är slut
     showBest();
+    updateBoardBtn();
   }
   document.querySelectorAll("#modeSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
@@ -822,7 +829,7 @@
   function renderBoard(el, ref) {
     el.innerHTML = '<p class="tiny">Hämtar ställning…</p>';
     return Cloud().watchBoard(ref, (rows) => {
-      const title = ref.kind === "daily" ? "Dagens topplista" : "Ställning";
+      const title = ref.title || (ref.kind === "daily" ? "Dagens topplista" : "Ställning");
       el.innerHTML = `<h3>${title}</h3>` + (rows.length
         ? `<ol class="board">${rows.map((r, i) => `<li class="${r.uid === Cloud().uid ? "me" : ""}">
             <span class="rk">${i + 1}</span><span class="nm">${esc(r.name || "Anonym")}</span>
@@ -858,6 +865,40 @@
     }
     if (shareBtn) shareBtn.disabled = false;
   }
+
+  // Skickar in rekordet (om bättre än ditt tidigare) och visar topplistan
+  async function syncBoard() {
+    if (!Cloud().enabled) return;
+    const ref = boardRef(G.cfg.survival ? "survival" : "race", G.cfg.region);
+    const score = G.cfg.survival ? G.correct : G.score;
+    try {
+      if (score > 0) {
+        const r = await Cloud().submitBoardScore(ref.id, G.name || "Spelare", score);
+        $("#boardNote").textContent = r.updated ? "Nytt rekord på topplistan! 🏆" : `Ditt bästa på topplistan är ${r.best}.`;
+      }
+    } catch (e) {
+      console.warn("Kunde inte skicka in till topplistan", e);
+      $("#boardNote").textContent = "Kunde inte skicka in resultatet till topplistan.";
+    }
+    renderBoard($("#board"), ref);
+  }
+
+  // Topplista från startskärmen
+  function showLeaderboard(ref) {
+    $("#start").hidden = true;
+    $("#endCard").innerHTML = `<h1>🏆 Topplista</h1><div id="board"></div>
+      <button id="btnBack" class="secondary">Tillbaka</button>`;
+    $("#end").hidden = false;
+    const unsub = renderBoard($("#board"), ref);
+    $("#btnBack").addEventListener("click", () => { unsub(); $("#end").hidden = true; $("#start").hidden = false; });
+  }
+  $("#btnBoard").addEventListener("click", () => {
+    if (mode === "survival" || mode === "race") showLeaderboard(boardRef(mode, regionSel.value));
+  });
+  function updateBoardBtn() {
+    $("#btnBoard").hidden = !(Cloud().enabled && !challenge && (mode === "survival" || mode === "race"));
+  }
+  cloudReady.then(updateBoardBtn);
 
   function showBoardOnly(ref, score) {
     $("#start").hidden = true;
@@ -959,7 +1000,11 @@
       <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
       <button id="btnAgain" class="secondary">Spela igen</button>`;
     $("#end").hidden = false;
-    if (G.cfg.duel || G.cfg.review || G.cfg.survival || G.cfg.race) { $("#btnShare").hidden = true; $("#boardNote").hidden = true; }
+    if (G.cfg.duel || G.cfg.review || G.cfg.survival || G.cfg.race) {
+      $("#btnShare").hidden = true;
+      if (G.cfg.duel || G.cfg.review) $("#boardNote").hidden = true;
+      else syncBoard();
+    }
     else {
       if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;
       syncCloud();
