@@ -688,7 +688,7 @@
 
   // Urval i duell: de största huvudstäderna först, med tyngdpunkt på Europa (85 %) när hela världen är vald.
   // Ordningen dras med samma seed hos båda spelarna, så ni får identiska frågor.
-  const DUEL_EUROPE_SHARE = 0.85;
+  const DUEL_EUROPE_SHARE = 0.7;
   const DUEL_SIZE_BIAS = 1;
   function duelOrder(pool, rng, region) {
     const byCont = {};

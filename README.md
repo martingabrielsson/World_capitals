@@ -108,7 +108,7 @@ Skapa ett rum (startskärmen → **Duell i realtid**), skicka rumskoden eller l�
 Båda spelar samma frågor samtidigt. Varje fråga har 30 sekunders gräns. När båda har svarat visas facit
 med bådas placeringar och poäng. Datamodell: `rooms/{kod}` med `answers/{uid}_{runda}`.
 **Urval i duell:** de största huvudstäderna väljs i första hand (chansen följer invånarantalet, `pop` i kartdatan), och när
-hela världen är vald är 85 % av frågorna från Europa (resten fördelas på övriga världsdelar). Vid ett valt område
+hela världen är vald är 70 % av frågorna från Europa (resten fördelas på övriga världsdelar). Vid ett valt område
 (t.ex. Asien) gäller bara storleksvikten. Samma seed ger samma frågor hos båda spelarna. Justera `DUEL_EUROPE_SHARE` och
 `DUEL_SIZE_BIAS` i `js/game.js`.
 
