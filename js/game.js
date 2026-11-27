@@ -18,7 +18,21 @@
   const SCALE_KM = 500; // poängen halveras ungefär var 350:e km
   const MODES = ["pin", "choice", "country"];
   const parseMode = (m) => (MODES.includes(m) ? m : "pin");
-  const MODE_LABEL = { pin: "kartläge", choice: "flervalsläge", country: "land-läge", survival: "överlevnad", race: "tidsrace" };
+  const MODE_LABEL = { pin: "kartläge", choice: "flervalsläge", country: "land-läge", survival: "överlevnad", race: "tidsrace",
+    usa: "amerikanska stater", landskap: "svenska landskap", stader: "svenska städer" };
+  // Extra spellägen med egen kartdata: områden man ska markera (kind "area") eller platser man ska placera (kind "point")
+  const SWEDEN_VIEW = [[9.5, 54.8], [25, 69.8]];
+  const REGION_GAMES = {
+    // vyn visar de 48 sammanhängande staterna; Alaska och Hawaii får en vidare vy (wideView) så att de syns
+    usa: { script: "data/usa.js", global: "USA_REGIONS", kind: "area", view: [[-127, 23], [-65, 50]],
+      wideView: [[-179, 17], [-64, 72]], wideIds: ["AK", "HI"],
+      kicker: "Staten", prompt: "Markera staten", thing: "staten" },
+    landskap: { script: "data/landskap.js", global: "LANDSKAP_REGIONS", kind: "area", view: SWEDEN_VIEW,
+      kicker: "Landskapet", prompt: "Markera landskapet", thing: "landskapet" },
+    stader: { script: "data/landskap.js", global: "LANDSKAP_REGIONS", kind: "point", view: SWEDEN_VIEW,
+      kicker: "Staden", scaleKm: 80 }, // landskapsgränserna visas som orientering
+  };
+  const isRegionMode = (m) => !!REGION_GAMES[m];
   const LIVES = 3;
   const RACE_SECONDS = 60;   // tidsrace: total tid
   const RACE_PENALTY = 3;    // sekunder som dras av vid fel svar
@@ -94,10 +108,11 @@
   }
 
   /* ---------- Profil: namn, rekord och historik (lokalt, synkas om man loggar in) ---------- */
-  const BEST_MODES = ["pin", "choice", "country", "survival", "race"];
+  const BEST_MODES = ["pin", "choice", "country", "survival", "race", "usa", "landskap", "stader"];
   const HISTORY_MAX = 50;
   const KIND_LABEL = { pin: "📍 Placera huvudstad", choice: "🔤 Välj huvudstad", country: "🌍 Gissa landet",
-    survival: "❤️ Överlevnad", race: "⏱️ Tidsrace", daily: "📅 Dagens utmaning", review: "🔁 Repetition" };
+    survival: "❤️ Överlevnad", race: "⏱️ Tidsrace",
+    usa: "🗽 Amerikanska stater", landskap: "🌲 Svenska landskap", stader: "🏙️ Svenska städer", daily: "📅 Dagens utmaning", review: "🔁 Repetition" };
   const getName = () => (store.get("wc.name") || "").slice(0, 20);
   function setName(n) {
     n = String(n || "").trim().slice(0, 20);
@@ -260,11 +275,16 @@
     attributionControl: false,
     style: {
       version: 8,
-      sources: { world: { type: "geojson", data: WORLD_DATA }, overlay: { type: "geojson", data: emptyFC } },
+      sources: { world: { type: "geojson", data: WORLD_DATA }, overlay: { type: "geojson", data: emptyFC },
+        regions: { type: "geojson", data: emptyFC } },
       layers: [
         { id: "bg", type: "background", paint: { "background-color": COLORS.ocean } },
         { id: "land", type: "fill", source: "world", paint: { "fill-color": COLORS.land } },
         { id: "borders", type: "line", source: "world", paint: { "line-color": COLORS.border, "line-width": 0.7 } },
+        { id: "reg-fill", type: "fill", source: "regions", paint: { "fill-color": "#3b6285", "fill-opacity": 0.95 } },
+        { id: "reg-line", type: "line", source: "regions", paint: { "line-color": "#0b1d2e", "line-width": 0.9 } },
+        { id: "reg-target", type: "fill", source: "regions", filter: ["==", ["get", "id"], ""],
+          paint: { "fill-color": COLORS.target, "fill-opacity": 0.9 } },
         { id: "target", type: "fill", source: "world", filter: ["==", ["get", "id"], ""],
           paint: { "fill-color": COLORS.target, "fill-opacity": 0.9 } },
         { id: "ring", type: "circle", source: "overlay", filter: ["==", ["get", "kind"], "ring"],
@@ -325,6 +345,7 @@
     mode = m;
     document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
     roundsSel.disabled = !!challenge || m === "survival" || m === "race"; // spelas tills liven/tiden är slut
+    regionSel.disabled = !!challenge || isRegionMode(m); // de nya lägena har egen karta
     showBest();
     updateBoardBtn();
   }
@@ -430,7 +451,7 @@
   function histRow(e) {
     const date = new Date(e.t).toLocaleDateString("sv-SE", { day: "numeric", month: "short" });
     const duel = e.o ? ` · duell mot ${esc(e.o)}${e.w === "w" ? " 🏆" : e.w === "l" ? " ✗" : e.w === "d" ? " 🤝" : ""}` : "";
-    return `<li><span>${date} · ${KIND_LABEL[e.k]} · ${esc(e.r.toLowerCase())}${duel}</span><span class="pts">${histScore(e)}</span></li>`;
+    return `<li><span>${date} · ${KIND_LABEL[e.k]}${REGION_GAMES[e.k] ? "" : " · " + esc(e.r.toLowerCase())}${duel}</span><span class="pts">${histScore(e)}</span></li>`;
   }
   function renderProfile() {
     $("#profName").value = getName();
@@ -726,6 +747,10 @@
 
   function buildRounds(cfg) {
     const rng = mulberry32(xmur3(`${cfg.seed}|${cfg.region}|${cfg.n}`));
+    if (isRegionMode(cfg.mode)) {
+      const items = regionItems(cfg.mode);
+      return shuffle(items, rng).slice(0, Math.min(cfg.n, items.length)).map((p) => ({ p, options: null }));
+    }
     const trivial = (p) => { const c = p.capital.toLowerCase(), n = p.name.toLowerCase(); return c.startsWith(n) || n.startsWith(c); };
     const pool = FEATS.filter((f) => (cfg.region === WORLD || f.properties.continent === cfg.region)
       && !(cfg.mode === "country" && trivial(f.properties)));
@@ -743,8 +768,81 @@
     });
   }
 
+  /* ---------- Extra spellägen: amerikanska stater, svenska landskap och svenska städer ---------- */
+  // Kartdata laddas först när ett av lägena väljs (data/usa.js, data/landskap.js, data/se_cities.js).
+  const scriptPromises = {};
+  function loadScript(src, globalName) {
+    if (window[globalName]) return Promise.resolve();
+    return (scriptPromises[src] ||= new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => { delete scriptPromises[src]; reject(new Error("Kunde inte ladda " + src)); };
+      document.head.appendChild(s);
+    }));
+  }
+  async function ensureRegionData(m) {
+    const rg = REGION_GAMES[m];
+    await loadScript(rg.script, rg.global);
+    if (m === "stader") await loadScript("data/se_cities.js", "SE_CITIES");
+  }
+
+  let regionsShown = "";
+  const setRegionTarget = (id) => map.setFilter("reg-target", ["==", ["get", "id"], id || ""]);
+  function showRegions(m) {
+    const rg = REGION_GAMES[m];
+    if (regionsShown === rg.global) return;
+    regionsShown = rg.global;
+    map.getSource("regions").setData(window[rg.global]);
+  }
+  function hideRegions() {
+    if (!regionsShown) return;
+    regionsShown = "";
+    map.getSource("regions").setData(emptyFC);
+    setRegionTarget("");
+  }
+
+  // Frågorna i ett regionspel: p har id, namn, mittpunkt och (för områden) en bbox att zooma till vid facit
+  function regionItems(m) {
+    const rg = REGION_GAMES[m];
+    if (rg.kind === "point") return window.SE_CITIES.map((c) => ({ id: c.id, name: c.name, cLon: c.lon, cLat: c.lat, kicker: rg.kicker }));
+    return window[rg.global].features.map((f) => {
+      const q = f.properties, b = q.bbox;
+      return { id: q.id, name: q.name, cLon: q.cLon, cLat: q.cLat, kicker: rg.kicker, bboxFit: [[b[0], b[1]], [b[2], b[3]]] };
+    });
+  }
+
+  function confirmRegion() {
+    if (G.phase !== "guess" || !G.guess) return;
+    const p = G.rounds[G.i].p, rg = REGION_GAMES[G.cfg.mode];
+    if (rg.kind === "point") {
+      // stad: poäng efter avstånd (kortare skala än för huvudstäder, eftersom Sverige är litet)
+      const d = km(G.guess, [p.cLon, p.cLat]);
+      const pts = Math.round(MAX_PTS * Math.exp(-d / rg.scaleKm));
+      const verdict = d < 10 ? "Mitt i prick!" : d < 30 ? "Mycket nära." : d < 100 ? "Ganska nära." : "Långt ifrån.";
+      G.results.push({ name: p.name, capital: "", pts, km: Math.round(d), ok: pts >= PIN_OK_PTS });
+      settle(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng`, pts, G.guess, {});
+    } else {
+      // område: rätt om du klickat på rätt stat/landskap
+      const ok = !!(G.pick && G.pick.id === p.id), pts = ok ? MAX_PTS : 0;
+      G.results.push({ name: p.name, capital: "", pts, ok });
+      setRegionTarget(p.id);
+      settle(p, ok ? `<span class="good">Rätt!</span> <b>+${pts}</b> poäng`
+        : `<span class="bad">Fel.</span> Du valde ${esc(G.pick ? G.pick.name : "ingen del av kartan")}.`, pts, null, {});
+    }
+  }
+
   function startGame() {
     if (!mapReady || !challengeReady) return;
+    if (!challenge && isRegionMode(mode)) {
+      startBtn.disabled = true;
+      startBtn.textContent = "Laddar kartdata…";
+      ensureRegionData(mode)
+        .then(() => begin({ seed: newSeed(), region: WORLD, mode, n: parseInt(roundsSel.value, 10), from: "", score: null, cloud: null }))
+        .catch((e) => { console.warn(e); $("#best").textContent = "Kunde inte ladda kartdatan. Kontrollera uppkopplingen och försök igen."; })
+        .finally(updateStartBtn);
+      return;
+    }
     if (!challenge && mode === "race") {
       // flervalsfrågor i 60 sekunder, så många som möjligt
       begin({ seed: newSeed(), region: regionSel.value, mode: "choice", n: 999, from: "", score: null, cloud: null, race: true });
@@ -857,7 +955,14 @@
     $("#hudRound").textContent = G.i + 1;
     $("#hudScore").textContent = G.score;
     G.pick = null;
-    if (G.cfg.mode === "country") {
+    if (isRegionMode(G.cfg.mode)) showRegions(G.cfg.mode); else hideRegions();
+    if (isRegionMode(G.cfg.mode)) {
+      // stat/landskap/stad ska hittas: ingen markering, bara översikten
+      setTarget("");
+      setRegionTarget("");
+      const rgv = REGION_GAMES[G.cfg.mode];
+      map.fitBounds(rgv.wideIds && rgv.wideIds.includes(p.id) ? rgv.wideView : rgv.view, { padding: PAD, maxZoom: 6, duration: 700 });
+    } else if (G.cfg.mode === "country") {
       // landet ska gissas: visa ingen markering, bara områdets översikt
       setTarget("");
       map.fitBounds(REGION_VIEW[G.cfg.region] || REGION_VIEW[WORLD], { padding: PAD, maxZoom: 4, duration: 700 });
@@ -873,7 +978,17 @@
     const panel = $("#panel");
     panel.hidden = false;
     const timerHtml = isRtDuel() ? `<span id="timer" class="timer">${DUEL_SECONDS} s</span>` : "";
-    if (G.cfg.mode === "country") {
+    if (isRegionMode(G.cfg.mode)) {
+      const rg = REGION_GAMES[G.cfg.mode];
+      panel.innerHTML = rg.kind === "point"
+        ? `<div class="q">Var ligger staden</div><h2>${esc(p.name)}?</h2>
+          <p class="hint">Klicka på kartan där du tror att staden ligger. Du kan zooma och flytta kartan.</p>
+          <button id="btnConfirm" class="primary" disabled>Bekräfta placering</button>`
+        : `<div class="q">${rg.prompt}</div><h2>${esc(p.name)}</h2>
+          <p class="hint">Klicka på ${rg.thing} på kartan. Du kan zooma och flytta kartan.</p>
+          <button id="btnConfirm" class="primary" disabled>Bekräfta val</button>`;
+      $("#btnConfirm").addEventListener("click", confirmRegion);
+    } else if (G.cfg.mode === "country") {
       panel.innerHTML = `${timerHtml}<div class="q">I vilket land ligger huvudstaden</div><h2>${esc(p.capital)}?</h2>
         <p class="hint">Klicka på landet på kartan. Du kan zooma och flytta kartan.</p>
         <button id="btnConfirm" class="primary" disabled>Bekräfta val</button>`;
@@ -906,6 +1021,10 @@
       const f = map.queryRenderedFeatures(e.point, { layers: ["land"] })[0];
       G.pick = f ? { id: f.properties.id, name: f.properties.name } : null;
       $("#btnConfirm").textContent = G.pick ? `Bekräfta: ${G.pick.name}` : "Bekräfta (havet)";
+    } else if (isRegionMode(G.cfg.mode) && REGION_GAMES[G.cfg.mode].kind === "area") {
+      const f = map.queryRenderedFeatures(e.point, { layers: ["reg-fill"] })[0];
+      G.pick = f ? { id: f.properties.id, name: f.properties.name } : null;
+      $("#btnConfirm").textContent = G.pick ? `Bekräfta: ${G.pick.name}` : "Bekräfta (utanför kartan)";
     }
     $("#btnConfirm").disabled = false;
   });
@@ -919,11 +1038,11 @@
       $("#hudOppScore").textContent = G.duel.oppScore;
     }
     const truth = [p.cLon, p.cLat];
-    addMarker(pinEl("truth", p.capital), truth);
+    addMarker(pinEl("truth", p.capital ?? p.name), truth);
     const oppLL = opp && typeof opp.lng === "number" && typeof opp.lat === "number" ? [opp.lng, opp.lat] : null;
     if (oppLL) addMarker(pinEl("opp", G.cfg.duel.oppName), oppLL);
     const last = G.i === G.rounds.length - 1 || (G.cfg.survival && G.lives <= 0);
-    $("#panel").innerHTML = `<div class="q">Huvudstad i ${esc(p.name)}</div><h2>${esc(p.capital)}</h2>
+    $("#panel").innerHTML = `<div class="q">${p.kicker ? esc(p.kicker) : "Huvudstad i " + esc(p.name)}</div><h2>${esc(p.capital ?? p.name)}</h2>
       <p class="res">${html}</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ""}
       <button id="btnNext" class="primary">${last ? "Se resultat" : "Nästa →"}</button>`;
     $("#btnNext").addEventListener("click", advance);
@@ -935,6 +1054,8 @@
       const b = new maplibregl.LngLatBounds(truth, truth);
       [guessLL, oppLL].filter(Boolean).forEach((ll) => b.extend(ll));
       map.fitBounds(b, { padding: PAD, maxZoom: 7, duration: 800 });
+    } else if (p.bboxFit) {
+      map.fitBounds(p.bboxFit, { padding: PAD, maxZoom: 6, duration: 800 }); // zooma till rätt stat/landskap
     } else {
       map.easeTo({ center: truth, zoom: Math.max(map.getZoom(), 3.5), duration: 800 });
     }
@@ -1040,6 +1161,7 @@
 
   $("#btnDuelCreate").addEventListener("click", async () => {
     if (!mapReady) return;
+    if (isRegionMode(mode)) { duelMsg("Det här spelläget går inte att spela som duell än. Välj ett annat läge på startskärmen."); return; }
     const btn = $("#btnDuelCreate");
     btn.disabled = true; duelMsg("Skapar rum…");
     try {
@@ -1236,6 +1358,7 @@
       if (G.duel) { clearTimeout(G.duel.waitTimer); if (G.duel.unsub) G.duel.unsub(); }
     }
     setTarget("");
+    hideRegions();
     ["#end", "#panel", "#hud", "#lobby", "#profile"].forEach((s) => { $(s).hidden = true; });
     ["#hudOpp", "#hudLives", "#hudTime", "#hudBack"].forEach((s) => { $(s).hidden = true; });
     $("#start").hidden = false;
@@ -1389,6 +1512,7 @@
     $("#hudOpp").hidden = true;
     clearMarkers();
     setTarget("");
+    hideRegions();
     $("#panel").hidden = true;
     $("#hud").hidden = true;
     map.easeTo({ center: [10, 25], zoom: 1.4, duration: 800 });
@@ -1445,9 +1569,9 @@
     }
     if (G.cfg.duel && G.cfg.duel.parallel) vs += '<div class="vs" id="duelVs"></div>';
     const rows = G.results.map((r) => {
-      const detail = G.cfg.mode === "pin" ? (r.km == null ? "–" : `${r.km.toLocaleString("sv-SE")} km`) : r.ok ? "✓" : "✗";
+      const detail = G.cfg.mode === "pin" || G.cfg.mode === "stader" ? (r.km == null ? "–" : `${r.km.toLocaleString("sv-SE")} km`) : r.ok ? "✓" : "✗";
       const opp = isRtDuel() ? `<span class="opp">${r.opp ?? "–"}</span>` : "";
-      return `<li><span>${esc(r.name)} – ${esc(r.capital)}</span><span>${detail}</span><span class="pts">${r.pts}</span>${opp}</li>`;
+      return `<li><span>${esc(r.name)}${r.capital ? " – " + esc(r.capital) : ""}</span><span>${detail}</span><span class="pts">${r.pts}</span>${opp}</li>`;
     }).join("");
 
     $("#endCard").innerHTML = `<h1>${esc(title)}</h1>
@@ -1458,9 +1582,9 @@
       <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
       <button id="btnAgain" class="secondary">Huvudmeny</button>`;
     $("#end").hidden = false;
-    if (G.cfg.duel || G.cfg.review || G.cfg.survival || G.cfg.race) {
+    if (G.cfg.duel || G.cfg.review || G.cfg.survival || G.cfg.race || isRegionMode(G.cfg.mode)) {
       $("#btnShare").hidden = true;
-      if (G.cfg.duel || G.cfg.review) $("#boardNote").hidden = true;
+      if (G.cfg.duel || G.cfg.review || isRegionMode(G.cfg.mode)) $("#boardNote").hidden = true;
       else syncBoard();
       if (G.cfg.duel && G.cfg.duel.parallel) finishParallel();
     }

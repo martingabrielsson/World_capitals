@@ -8,6 +8,15 @@ Helt gratis stack: MapLibre GL + Natural Earth (inga kartleverantörer, inga API
 - **🔤 Välj huvudstad** – flerval med fyra alternativ.
 - **🌍 Gissa landet** – huvudstaden visas, klicka på rätt land på kartan. Rätt = 1000 poäng. Små länder (t.ex. Malta)
   godkänns om du klickar inom 150 km från huvudstaden. Frågor där huvudstaden heter som landet (Monaco, Singapore …) utelämnas.
+- **🗽 Amerikanska stater** – en slumpad stat visas, markera den på kartan (50 stater, utan District of Columbia).
+  Vyn visar de 48 sammanhängande staterna; Alaska och Hawaii får en vidare vy. Rätt stat = 1000 poäng.
+- **🌲 Svenska landskap** – samma spel för Sveriges 25 landskap.
+- **🏙️ Svenska städer** – placera Sveriges 15 största städer (tätorter) på kartan; landskapsgränserna visas som orientering.
+  Poäng efter avstånd (ca 80 km halvering). Städerna: Stockholm, Göteborg, Malmö, Uppsala, Västerås, Örebro, Linköping,
+  Helsingborg, Jönköping, Norrköping, Lund, Umeå, Gävle, Borås och Södertälje.
+  De tre lägena är solospel (ingen duell, utmaning eller repetition ännu), har egna rekord och syns i profilens historik.
+  Kartdata laddas först när läget väljs (`data/usa.js`, `data/landskap.js`, `data/se_cities.js`) och genereras av
+  `node scripts/build-regions.mjs` från Natural Earth (stater) och perliedman/svenska-landskap (CC0, Lantmäteriet).
 - **❤️ Överlevnad** – kartfrågor med tre liv. Över ca 300 km från rätt plats (under 550 poäng) kostar ett liv. Alla länder i
   området i slumpad ordning, spelet slutar när liven är slut. Rekord = antal klarade länder (sparas lokalt).
 - **⏱️ Tidsrace** – 60 sekunder, flervalsfrågor, 100 poäng per rätt svar, fel svar drar 3 sekunder. Rekord sparas lokalt.
