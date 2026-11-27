@@ -88,17 +88,19 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .hudtime.low { color: var(--bad); }
 
 /* Meny längst ned: genomskinlig bar på startskärmen */
-#start { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
-#tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; display: none; justify-content: center; gap: 6px;
-  padding: 8px 10px max(8px, env(safe-area-inset-bottom)); background: rgba(18, 41, 63, .5);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top: 1px solid rgba(255, 255, 255, .14); }
+/* Layout efter appen Yrvaken: rundad, flytande bar (max 380 px) med lika stora flikar, ikon över text. Här genomskinlig. */
+#start { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+#tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(env(safe-area-inset-bottom) + 6px));
+  z-index: 12; display: none; width: calc(100% - 28px); max-width: 380px; padding: 0 6px;
+  background: rgba(18, 41, 63, .45); border: .5px solid rgba(255, 255, 255, .2); border-radius: 16px;
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
 #start:not([hidden]) ~ #tabbar { display: flex; }
-#tabbar .tabwrap { flex: 1; max-width: 170px; display: flex; }
-.tab { flex: 1; max-width: 170px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 4px;
-  border: 0; border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
-.tab .ico { font-size: 22px; line-height: 1; }
-.tab:hover:not(:disabled), .tab:active:not(:disabled) { background: rgba(255, 255, 255, .1); }
-.tab:disabled { opacity: .5; cursor: default; }
+#tabbar .tabwrap { flex: 1; display: flex; }
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0;
+  border: 0; border-radius: 12px; background: transparent; color: #c5d6e5; font: inherit; font-size: 11px; cursor: pointer; }
+.tab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tab:hover:not(:disabled), .tab:active:not(:disabled) { color: #fff; background: rgba(255, 255, 255, .08); }
+.tab:disabled { opacity: .45; cursor: default; }
 
 /* Startbild och välkomstskärm */
 #splash { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end;
