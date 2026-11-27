@@ -9,19 +9,26 @@ const cfg = window.FIREBASE_CONFIG;
 if (cfg && cfg.apiKey) {
   try {
     // SDK laddas först när konfiguration finns (och bara då)
-    const [{ initializeApp }, { getAuth, signInAnonymously }, fs] = await Promise.all([
+    const [{ initializeApp }, authMod, fs] = await Promise.all([
       import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js"),
     ]);
     const { getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, orderBy, limit, onSnapshot, serverTimestamp } = fs;
+    const { getAuth, signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithCredential, signOut } = authMod;
     const app = initializeApp(cfg);
     const auth = getAuth(app);
     const db = getFirestore(app);
     let userPromise = null;
 
+    // Använder befintlig inloggad användare (anonym eller Google). Skapar bara en anonym om ingen finns.
     const ensureUser = () => {
-      userPromise ||= signInAnonymously(auth).then((c) => (Cloud.uid = c.user.uid));
+      userPromise ||= (async () => {
+        await auth.authStateReady();
+        const u = auth.currentUser || (await signInAnonymously(auth)).user;
+        return (Cloud.uid = u.uid);
+      })();
       return userPromise;
     };
+    const userInfo = (u) => ({ signedIn: !!u && !u.isAnonymous, name: (u && (u.displayName || u.email)) || "", uid: u ? u.uid : null });
     const resultsPath = (ref) => (ref.kind === "daily" ? ["daily", ref.id, "results"] : ["challenges", ref.id, "results"]);
     const randomId = () => {
       const b = crypto.getRandomValues(new Uint8Array(8));
@@ -69,6 +76,50 @@ if (cfg && cfg.apiKey) {
         unsub = onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ uid: d.id, ...d.data() }))), onError);
       }).catch(onError);
       return () => { cancelled = true; unsub(); };
+    };
+
+    /* ----- Konto + synkad statistik ----- */
+    // Återställer en tidigare inloggning utan att skapa någon ny anonym användare.
+    Cloud.restoreUser = async () => {
+      await auth.authStateReady();
+      if (auth.currentUser) { Cloud.uid = auth.currentUser.uid; userPromise = Promise.resolve(Cloud.uid); }
+      return userInfo(auth.currentUser);
+    };
+
+    // Kopplar Google till det anonyma kontot (behåller uid och alla resultat). Finns Google-kontot
+    // redan kopplat på en annan enhet loggar vi in på det kontot istället.
+    Cloud.signInGoogle = async () => {
+      await ensureUser();
+      const provider = new GoogleAuthProvider();
+      try {
+        await linkWithPopup(auth.currentUser, provider);
+      } catch (e) {
+        if (e.code === "auth/credential-already-in-use") {
+          const cred = GoogleAuthProvider.credentialFromError(e);
+          if (!cred) throw e;
+          await signInWithCredential(auth, cred);
+        } else if (e.code !== "auth/provider-already-linked") throw e;
+      }
+      Cloud.uid = auth.currentUser.uid;
+      userPromise = Promise.resolve(Cloud.uid);
+      return userInfo(auth.currentUser);
+    };
+
+    Cloud.signOutUser = async () => {
+      await signOut(auth);
+      userPromise = null;
+      Cloud.uid = null;
+    };
+
+    Cloud.loadStats = async () => {
+      const uid = await ensureUser();
+      const s = await getDoc(doc(db, "users", uid));
+      return s.exists() ? s.data().stats || {} : {};
+    };
+
+    Cloud.saveStats = async (stats, name) => {
+      const uid = await ensureUser();
+      await setDoc(doc(db, "users", uid), { stats, name: String(name || "").slice(0, 100), updatedAt: serverTimestamp() });
     };
 
     /* ----- Realtidsduell: rum + svar ----- */

@@ -43,8 +43,13 @@ räknas i klienten kan en motiverad spelare fuska. Det är en avvägning för en
 Alla svar registreras lokalt i webbläsaren (`localStorage`). Länder du missar (kartläge: över ca 300 km från
 rätt plats, flerval: fel svar, duell: tiden gick ut) hamnar i en repetitionskö enligt Leitner-systemet:
 fel svar → direkt igen, rätt svar → tillbaka efter 1, 3, 7, 14 och 30 dagar. Knappen **🔁 Repetera missade länder**
-på startskärmen spelar de länder som är dags att repetera (mest försenade först). Statistiken följer inte med
-mellan enheter (ännu).
+på startskärmen spelar de länder som är dags att repetera (mest försenade först).
+
+**Synk mellan enheter:** knappen **☁️ Spara framsteg** loggar in med Google (kopplas till det anonyma kontot, så
+tidigare resultat behålls). Statistiken sparas då i `users/{uid}` i Firestore och slås ihop med lokala data
+(per land vinner den senast uppdaterade posten). Kräver att Google-inloggning är aktiverad i Firebase Console
+(Authentication → Sign-in method → Google) och att reglerna i `firestore.rules` är publicerade.
+Utloggning lämnar lokal statistik kvar på enheten.
 
 ## Realtidsduell
 Skapa ett rum (startskärmen → **Duell i realtid**), skicka rumskoden eller länken (`?room=KOD`) till en kompis.
@@ -57,6 +62,7 @@ med bådas placeringar och poäng. Datamodell: `rooms/{kod}` med `answers/{uid}_
 2. ✅ Firebase: anonym inloggning, sparade utmaningar, live-ställning, dagens utmaning
 3. ✅ Realtidsduell (rum med kod, 30 s per fråga)
 4. ✅ Repetition av missade länder (Leitner, lokalt)
-5. Synka statistik mellan enheter (Firestore), fler lägen
+5. ✅ Synk av statistik mellan enheter (Google-inloggning + Firestore)
+6. Fler spellägen
 
 Kartdata: Natural Earth. Kartbibliotek: MapLibre GL JS (BSD-3).

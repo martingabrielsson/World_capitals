@@ -38,6 +38,18 @@ service cloud.firestore {
       }
     }
 
+    // Synkad statistik: bara för inloggade (Google), bara den egna.
+    match /users/{uid} {
+      allow read, delete: if signedIn() && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.resource.data.keys().hasOnly(['stats', 'name', 'updatedAt'])
+        && request.resource.data.stats is map && request.resource.data.stats.size() <= 300
+        && request.resource.data.name is string && request.resource.data.name.size() <= 100
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // Realtidsduell: ett rum med två spelare (värd + gäst). Rum kan hämtas med kod men inte listas.
     match /rooms/{code} {
       allow get: if signedIn();

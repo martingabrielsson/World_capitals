@@ -34,9 +34,32 @@
     e.seen++;
     if (correct) e.box = Math.min(5, e.box + 1); else { e.box = 0; e.miss++; }
     e.due = Date.now() + (correct ? INTERVALS_DAYS[e.box] * DAY_MS : 0);
+    e.last = Date.now();
     s[id] = e;
     store.set(STATS_KEY, JSON.stringify(s));
+    scheduleSync();
     return e;
+  }
+
+  // Slår ihop två statistikuppsättningar: per land vinner den senast uppdaterade posten.
+  function cleanStats(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object") return out;
+    const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : 0);
+    for (const [id, e] of Object.entries(raw)) {
+      if (!FEAT_BY_ID[id] || !e || typeof e !== "object") continue;
+      out[id] = { box: num(e.box, 0, 5), seen: num(e.seen, 0, 1e6), miss: num(e.miss, 0, 1e6),
+        due: num(e.due, 0, 8.64e15), last: num(e.last, 0, 8.64e15) };
+    }
+    return out;
+  }
+  function mergeStats(a, b) {
+    const out = { ...a };
+    for (const [id, e] of Object.entries(b)) {
+      const l = out[id];
+      if (!l || (e.last || 0) > (l.last || 0) || ((e.last || 0) === (l.last || 0) && e.seen > l.seen)) out[id] = e;
+    }
+    return out;
   }
   // Länder som är dags att repetera, mest försenade först
   function dueIds() {
@@ -216,6 +239,76 @@
     setMode(mode);
     updateStartBtn();
   }
+
+  /* ---------- Konto + synk av statistik ---------- */
+  let acct = { signedIn: false, name: "" };
+  let syncTimer = null;
+  const acctMsg = (t) => { $("#acctInfo").textContent = t; };
+
+  function renderAcct() {
+    $("#btnAcct").textContent = acct.signedIn ? "☁️ Logga ut" : "☁️ Spara framsteg (logga in med Google)";
+    acctMsg(acct.signedIn ? `Inloggad som ${acct.name || "Google-konto"} – din statistik synkas mellan enheter.`
+      : "Logga in för att ta med din repetition till andra enheter.");
+  }
+
+  // Hämtar molnets statistik, slår ihop med den lokala och skickar tillbaka resultatet.
+  async function syncStats() {
+    try {
+      const remote = cleanStats(await Cloud().loadStats());
+      const merged = mergeStats(cleanStats(loadStats()), remote);
+      store.set(STATS_KEY, JSON.stringify(merged));
+      await Cloud().saveStats(merged, acct.name);
+      updateReviewBox();
+      acctMsg(`Synkat ✓ ${acct.name ? "(" + acct.name + ")" : ""}`);
+    } catch (e) {
+      console.warn("Synk misslyckades", e);
+      acctMsg("Kunde inte synka just nu. Försöker igen vid nästa svar.");
+    }
+  }
+  // Skickar uppdateringar till molnet med liten fördröjning (om man är inloggad)
+  function scheduleSync() {
+    if (!acct.signedIn) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncStats, 3000);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && syncTimer) { clearTimeout(syncTimer); syncTimer = null; syncStats(); }
+  });
+
+  cloudReady.then(async () => {
+    if (!Cloud().enabled) return;
+    if (!challenge && !cloudId) $("#acct").hidden = false;
+    try {
+      acct = await Cloud().restoreUser();
+      renderAcct();
+      if (acct.signedIn) await syncStats();
+    } catch (e) { console.warn(e); renderAcct(); }
+  });
+
+  $("#btnAcct").addEventListener("click", async () => {
+    const btn = $("#btnAcct");
+    btn.disabled = true;
+    try {
+      if (acct.signedIn) {
+        await Cloud().signOutUser();
+        acct = { signedIn: false, name: "" };
+        renderAcct();
+      } else {
+        acct = await Cloud().signInGoogle();
+        renderAcct();
+        await syncStats();
+      }
+    } catch (e) {
+      console.warn(e);
+      const c = e && e.code;
+      if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") acctMsg("");
+      else if (c === "auth/operation-not-allowed") acctMsg("Google-inloggning är inte aktiverad i Firebase Console ännu.");
+      else if (c === "auth/unauthorized-domain") acctMsg("Den här adressen saknas under Authorized domains i Firebase.");
+      else if (c === "auth/popup-blocked") acctMsg("Webbläsaren blockerade popup-fönstret. Tillåt popups och försök igen.");
+      else acctMsg("Inloggningen misslyckades.");
+    }
+    btn.disabled = false;
+  });
 
   function updateReviewBox() {
     const st = statsSummary();
