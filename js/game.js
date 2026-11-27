@@ -18,7 +18,11 @@
   const SCALE_KM = 500; // poängen halveras ungefär var 350:e km
   const MODES = ["pin", "choice", "country"];
   const parseMode = (m) => (MODES.includes(m) ? m : "pin");
-  const MODE_LABEL = { pin: "kartläge", choice: "flervalsläge", country: "land-läge" };
+  const MODE_LABEL = { pin: "kartläge", choice: "flervalsläge", country: "land-läge", survival: "överlevnad", race: "tidsrace" };
+  const LIVES = 3;
+  const RACE_SECONDS = 60;   // tidsrace: total tid
+  const RACE_PENALTY = 3;    // sekunder som dras av vid fel svar
+  const RACE_PTS = 100;      // poäng per rätt svar
   const COUNTRY_TOLERANCE_KM = 150; // små länder: klick nära huvudstaden räknas
   const REGION_VIEW = { // startvy per område i land-läget (visar inte facit)
     [WORLD]: [[-175, -58], [180, 78]], Europa: [[-25, 33], [50, 72]], Asien: [[25, -12], [150, 58]],
@@ -222,13 +226,14 @@
   function setMode(m) {
     mode = m;
     document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
+    roundsSel.disabled = !!challenge || m === "survival" || m === "race"; // spelas tills liven/tiden är slut
     showBest();
   }
   document.querySelectorAll("#modeSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
 
   function showBest() {
     const b = parseInt(store.get("wc.best." + mode) || "0", 10);
-    $("#best").textContent = b ? `Ditt rekord (${MODE_LABEL[mode]}): ${b} poäng` : "";
+    $("#best").textContent = b ? `Ditt rekord (${MODE_LABEL[mode]}): ${b} ${mode === "survival" ? "länder" : "poäng"}` : "";
   }
 
   function applyChallenge() {
@@ -404,6 +409,16 @@
 
   function startGame() {
     if (!mapReady || !challengeReady) return;
+    if (!challenge && mode === "race") {
+      // flervalsfrågor i 60 sekunder, så många som möjligt
+      begin({ seed: newSeed(), region: regionSel.value, mode: "choice", n: 999, from: "", score: null, cloud: null, race: true });
+      return;
+    }
+    if (!challenge && mode === "survival") {
+      // pin-frågor, alla länder i området i slumpad ordning, tre liv
+      begin({ seed: newSeed(), region: regionSel.value, mode: "pin", n: 999, from: "", score: null, cloud: null, survival: true });
+      return;
+    }
     begin(challenge
       ? { ...challenge }
       : { seed: newSeed(), region: regionSel.value, mode, n: parseInt(roundsSel.value, 10), from: "", score: null, cloud: null });
@@ -417,7 +432,12 @@
     $("#end").hidden = true;
     $("#lobby").hidden = true;
     $("#hud").hidden = false;
-    $("#hudTotal").textContent = G.rounds.length;
+    $("#hudTotal").textContent = cfg.survival || cfg.race ? "∞" : G.rounds.length;
+    G.lives = LIVES;
+    G.correct = 0;
+    $("#hudLives").hidden = !cfg.survival;
+    $("#hudTime").hidden = !cfg.race;
+    updateLives();
     $("#hudOpp").hidden = !cfg.duel;
     if (cfg.duel) {
       G.duel = { opp: {}, oppScore: 0, pending: null, unsub: null, waitTimer: null };
@@ -430,8 +450,47 @@
       }, () => duelError("Tappade kontakten med rummet."));
     }
     nextRound();
+    if (cfg.race) startRaceClock();
   }
   $("#btnStart").addEventListener("click", startGame);
+
+  // Tidsrace: gemensam nedräkning (fel svar kortar tiden)
+  function startRaceClock() {
+    G.raceEnd = Date.now() + RACE_SECONDS * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((G.raceEnd - Date.now()) / 1000));
+      const el = $("#hudTime");
+      el.textContent = "⏱ " + left + " s";
+      el.classList.toggle("low", left <= 10);
+      if (left <= 0 && G.phase !== "done") finish();
+    };
+    tick();
+    G.raceTimer = setInterval(tick, 200);
+  }
+
+  function raceAnswer(p, ok, text, btn) {
+    G.phase = "answered";
+    const pts = ok ? RACE_PTS : 0;
+    G.score += pts;
+    $("#hudScore").textContent = G.score;
+    G.results.push({ name: p.name, capital: p.capital, pts, ok, picked: text });
+    recordResult(p.id, ok);
+    if (ok) G.correct++; else G.raceEnd -= RACE_PENALTY * 1000;
+    document.querySelectorAll(".options button").forEach((b) => {
+      b.disabled = true;
+      if (b.textContent === p.capital) b.classList.add("right");
+    });
+    if (!ok) btn.classList.add("wrong");
+    setTimeout(() => {
+      if (G.phase === "done") return;
+      G.i++;
+      if (G.i >= G.rounds.length || G.raceEnd <= Date.now()) finish(); else nextRound();
+    }, ok ? 250 : 600);
+  }
+
+  function updateLives() {
+    $("#hudLives").textContent = "❤️".repeat(Math.max(0, G.lives)) + "🖤".repeat(Math.max(0, LIVES - G.lives));
+  }
 
   function clearMarkers() { G.markers.forEach((m) => m.remove()); G.markers = []; overlay([]); G.guess = null; }
   function addMarker(el, lngLat) {
@@ -512,7 +571,7 @@
     addMarker(pinEl("truth", p.capital), truth);
     const oppLL = opp && typeof opp.lng === "number" && typeof opp.lat === "number" ? [opp.lng, opp.lat] : null;
     if (oppLL) addMarker(pinEl("opp", G.cfg.duel.oppName), oppLL);
-    const last = G.i === G.rounds.length - 1;
+    const last = G.i === G.rounds.length - 1 || (G.cfg.survival && G.lives <= 0);
     $("#panel").innerHTML = `<div class="q">Huvudstad i ${esc(p.name)}</div><h2>${esc(p.capital)}</h2>
       <p class="res">${html}</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ""}
       <button id="btnNext" class="primary">${last ? "Se resultat" : "Nästa →"}</button>`;
@@ -537,7 +596,12 @@
     const pts = pointsFor(d);
     G.results.push({ name: p.name, capital: p.capital, pts, km: Math.round(d) });
     const verdict = d < 50 ? "Mitt i prick!" : d < 300 ? "Mycket nära." : d < 1000 ? "Ganska nära." : "Långt ifrån.";
-    const rev = reviewNote(recordResult(p.id, pts >= PIN_OK_PTS), pts >= PIN_OK_PTS);
+    const okPin = pts >= PIN_OK_PTS;
+    let rev = reviewNote(recordResult(p.id, okPin), okPin);
+    if (G.cfg.survival) {
+      if (okPin) G.correct++;
+      else { G.lives--; updateLives(); rev += G.lives > 0 ? '<br><span class="bad">Du förlorade ett liv 💔</span>' : '<br><span class="bad">Sista livet förlorat 💔</span>'; }
+    }
     settle(p, `${verdict} Du var <b>${Math.round(d).toLocaleString("sv-SE")} km</b> ifrån · <b>+${pts}</b> poäng${rev}`, pts, G.guess,
       { pts, km: Math.round(d), lng: G.guess[0], lat: G.guess[1] });
   }
@@ -575,6 +639,7 @@
     if (G.phase !== "guess") return;
     const p = G.rounds[G.i].p;
     const ok = text === p.capital;
+    if (G.cfg.race) { raceAnswer(p, ok, text, btn); return; }
     const pts = ok ? MAX_PTS : 0;
     G.phase = "answered";
     clearTimer();
@@ -593,7 +658,7 @@
   function advance() {
     if (G.phase !== "reveal") return;
     G.i++;
-    if (G.i >= G.rounds.length) finish(); else nextRound();
+    if (G.i >= G.rounds.length || (G.cfg.survival && G.lives <= 0)) finish(); else nextRound();
   }
 
   /* ---------- Realtidsduell ---------- */
@@ -616,6 +681,7 @@
 
   $("#btnDuelCreate").addEventListener("click", async () => {
     if (!mapReady) return;
+    if (mode === "survival" || mode === "race") { duelMsg("Det här läget går inte att spela som duell. Välj ett annat spelläge ovan."); return; }
     const btn = $("#btnDuelCreate");
     btn.disabled = true; duelMsg("Skapar rum…");
     try {
@@ -820,6 +886,9 @@
   function finish() {
     G.phase = "done";
     clearTimer();
+    clearInterval(G.raceTimer);
+    $("#hudTime").hidden = true;
+    $("#hudLives").hidden = true;
     if (G.duel) { clearTimeout(G.duel.waitTimer); if (G.duel.unsub) G.duel.unsub(); }
     $("#hudOpp").hidden = true;
     clearMarkers();
@@ -833,12 +902,32 @@
     const rank = pct > 0.9 ? "Geografimästare 🏆" : pct > 0.7 ? "Kartkunnig 🧭" : pct > 0.45 ? "På god väg 🌱" : "Nybörjare – öva mer! 📚";
     const key = "wc.best." + G.cfg.mode;
     const prev = parseInt(store.get(key) || "0", 10);
-    const isBest = !G.cfg.review && G.score > prev && G.rounds.length === 10;
+    let isBest = !G.cfg.review && !G.cfg.survival && G.score > prev && G.rounds.length === 10;
     if (isBest) store.set(key, String(G.score));
+    if (G.cfg.race) {
+      const rKey = "wc.best.race";
+      isBest = G.score > parseInt(store.get(rKey) || "0", 10);
+      if (isBest) store.set(rKey, String(G.score));
+    }
+    if (G.cfg.survival) {
+      const sKey = "wc.best.survival";
+      const sPrev = parseInt(store.get(sKey) || "0", 10);
+      isBest = G.correct > sPrev;
+      if (isBest) store.set(sKey, String(G.correct));
+    }
 
     let vs = "";
     let title = rank;
-    if (G.cfg.review) {
+    const sm = (t) => `<small style="font-size:18px;color:var(--muted)"> ${t}</small>`;
+    const bigScore = G.cfg.survival ? `${G.correct}${sm("länder klarade")}`
+      : G.cfg.race ? `${G.score}${sm("poäng")}` : `${G.score}${sm("/ " + max)}`;
+    if (G.cfg.race) {
+      title = "Tiden är ute! ⏱";
+      vs = `<div class="vs">Du svarade rätt på <b>${G.correct}</b> av ${G.results.length} frågor.</div>`;
+    } else if (G.cfg.survival) {
+      title = G.rounds.length > 0 && G.i >= G.rounds.length && G.lives > 0 ? "Alla länder klarade! 🏆" : "Slut på liv 💔";
+      vs = `<div class="vs">Du klarade <b>${G.correct}</b> av ${G.results.length} besvarade länder (${G.score} poäng).</div>`;
+    } else if (G.cfg.review) {
       const ok = G.results.filter((r) => (G.cfg.mode === "pin" ? r.pts >= PIN_OK_PTS : r.ok)).length;
       const left = statsSummary().due;
       title = "Repetition klar 🔁";
@@ -863,14 +952,14 @@
     }).join("");
 
     $("#endCard").innerHTML = `<h1>${esc(title)}</h1>
-      <div class="score-big">${G.score}<small style="font-size:18px;color:var(--muted)"> / ${max}</small></div>
+      <div class="score-big">${bigScore}</div>
       ${isBest ? '<p class="res good">Nytt personligt rekord!</p>' : ""}${vs}
       <ul class="list">${rows}</ul>
       <div id="board"></div><p id="boardNote" class="tiny"></p>
       <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
       <button id="btnAgain" class="secondary">Spela igen</button>`;
     $("#end").hidden = false;
-    if (G.cfg.duel || G.cfg.review) { $("#btnShare").hidden = true; $("#boardNote").hidden = true; }
+    if (G.cfg.duel || G.cfg.review || G.cfg.survival || G.cfg.race) { $("#btnShare").hidden = true; $("#boardNote").hidden = true; }
     else {
       if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;
       syncCloud();

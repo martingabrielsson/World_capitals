@@ -8,7 +8,11 @@ Helt gratis stack: MapLibre GL + Natural Earth (inga kartleverantörer, inga API
 - **🔤 Välj huvudstad** – flerval med fyra alternativ.
 - **🌍 Gissa landet** – huvudstaden visas, klicka på rätt land på kartan. Rätt = 1000 poäng. Små länder (t.ex. Malta)
   godkänns om du klickar inom 150 km från huvudstaden. Frågor där huvudstaden heter som landet (Monaco, Singapore …) utelämnas.
-  Fungerar även i utmaningar, duell och repetition (kräver uppdaterade `firestore.rules` för sparade utmaningar/rum i detta läge).
+- **❤️ Överlevnad** – kartfrågor med tre liv. Över ca 300 km från rätt plats (under 550 poäng) kostar ett liv. Alla länder i
+  området i slumpad ordning, spelet slutar när liven är slut. Rekord = antal klarade länder (sparas lokalt).
+- **⏱️ Tidsrace** – 60 sekunder, flervalsfrågor, 100 poäng per rätt svar, fel svar drar 3 sekunder. Rekord sparas lokalt.
+  Överlevnad och tidsrace är solospel (ingen duell/utmaning).
+  Land-läget fungerar även i utmaningar, duell och repetition (kräver uppdaterade `firestore.rules` för sparade utmaningar/rum i detta läge).
 
 ## Utmana en kompis
 Efter ett spel skapas en länk med `seed` (samma frågor), område, läge, ditt namn och din poäng.

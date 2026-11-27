@@ -44,8 +44,8 @@ input, select { width: 100%; margin-top: 6px; padding: 11px 12px; border-radius:
 input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input:disabled, select:disabled { opacity: .6; }
 
-.seg { display: flex; gap: 6px; margin-top: 6px; }
-.seg button { flex: 1; min-width: 0; padding: 11px 4px; border-radius: 10px; border: 1px solid var(--line);
+.seg { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.seg button { flex: 1 1 30%; min-width: 0; padding: 11px 4px; border-radius: 10px; border: 1px solid var(--line);
   background: #0e2236; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
 .seg button.on { border-color: var(--accent); background: var(--card-2); }
 .seg button:disabled { opacity: .6; cursor: default; }
@@ -83,6 +83,9 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .list li { display: flex; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .list li span:first-child { flex: 1; }
 .list .pts { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.hudtime { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
+.hudtime.low { color: var(--bad); }
 
 /* Duell */
 .divider { margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
