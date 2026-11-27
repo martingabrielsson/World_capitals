@@ -68,6 +68,16 @@ Googles e-postadress sparas inte i spelets databas. Kräver uppdaterade `firesto
 - Raderar du kontot tas även ditt publika namn och dina kompisskap bort.
 - Begränsning: den som känner ditt uid kan lägga till dig som kompis (du kan ta bort dem). Kräver uppdaterade `firestore.rules`.
 
+## Startbild och välkomstskärm
+- **Startbild:** när appen startas hoppar en gul prick med en svans mellan stora huvudstäder (Tokyo → Peking → New Delhi → Moskva)
+  på den riktiga kartan, med stadens namn vid varje landning. Den tar ca 6 sekunder och kan hoppas över med ett tryck.
+  Vyn anpassas efter städerna (MapLibre kan inte visa hela världen på en smal telefon). Städerna och antalet hopp ställs in
+  överst i startbildens kod (`SPLASH_CITIES`, `SPLASH_HOPS`). Respekterar "minska rörelse" (stillbild).
+- **Välkomstskärm:** visas efter startbilden för den som inte är inloggad och inte tidigare valt: **Fortsätt med Google**
+  eller **Spela anonymt**. Valet sparas (`wc.welcomed`), så skärmen visas inte igen. Inloggade går direkt till startskärmen,
+  och utan Firebase-konfiguration visas den inte alls.
+- Startbild och välkomstskärm hoppas över när appen öppnas via en länk (utmaning, duellrum eller kompisinbjudan).
+
 ## Installera som app (PWA) och delning
 - `manifest.webmanifest`, `sw.js` och ikoner gör att spelet kan läggas på hemskärmen och startas offline
   (Chrome/Android: **📲 Installera appen** på startskärmen. iPhone: Dela → Lägg till på hemskärmen).

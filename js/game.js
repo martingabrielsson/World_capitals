@@ -271,6 +271,9 @@
           paint: { "circle-radius": 18, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": COLORS.target, "circle-stroke-width": 3 } },
         { id: "link", type: "line", source: "overlay", filter: ["==", ["get", "kind"], "link"],
           paint: { "line-color": "#ffffff", "line-width": 2, "line-dasharray": [2, 2] } },
+        { id: "trail", type: "line", source: "overlay", filter: ["==", ["get", "kind"], "trail"],
+          layout: { "line-cap": "round", "line-join": "round" },
+          paint: { "line-color": COLORS.target, "line-width": 2.5, "line-opacity": 0.9 } },
       ],
     },
     center: [10, 25], zoom: 1.4, minZoom: 0.8, maxZoom: 9, dragRotate: false, touchPitch: false,
@@ -351,6 +354,8 @@
   }
 
   /* ---------- Konto + synk av statistik ---------- */
+  let resolveAcctReady;
+  const acctReady = new Promise((r) => { resolveAcctReady = r; });
   let acct = { signedIn: false, name: "" };
   let syncTimer = null;
   let deleting = false;
@@ -406,13 +411,15 @@
   });
 
   cloudReady.then(async () => {
-    if (!Cloud().enabled) return;
+    if (!Cloud().enabled) { resolveAcctReady(); return; }
     if (!challenge && !cloudId) $("#acct").hidden = false;
     try {
       acct = await Cloud().restoreUser();
+      resolveAcctReady();
       renderAcct();
       if (acct.signedIn) await syncStats();
     } catch (e) { console.warn(e); renderAcct(); }
+    resolveAcctReady();
     await loadFriends();
     handleInvite();
   });
@@ -1397,6 +1404,146 @@
   });
 
   // Exponera för felsökning/test
+  /* ---------- Startbild och välkomstskärm ---------- */
+  // Startbild: en gul prick hoppar mellan stora huvudstäder på den riktiga kartan, sedan (första gången)
+  // ett val mellan Google-inloggning och anonymt spel. Hoppas över när appen öppnas via en länk.
+  const SPLASH_CITIES = [
+    ["Tokyo", 139.77, 35.68], ["Peking", 116.4, 39.9], ["New Delhi", 77.2, 28.6], ["Moskva", 37.6, 55.75],
+    ["Kairo", 31.24, 30.04], ["Kinshasa", 15.3, -4.32], ["London", -0.12, 51.5], ["Washington D.C.", -77.04, 38.9],
+    ["Mexico City", -99.13, 19.43], ["Buenos Aires", -58.38, -34.6],
+  ];
+  const SPLASH_HOPS = 3, HOP_MS = 1000, HOLD_MS = 700;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const introLinks = ["c", "seed", "room", "friend"].some((k) => params.get(k));
+  let introDone = false, splashDone = false, hopMarker = null, splashRaf = 0;
+
+  function clearHop() {
+    if (hopMarker) { hopMarker.remove(); hopMarker = null; }
+    overlay([]);
+    try { map.setPaintProperty("trail", "line-opacity", 0.9); } catch { /* stilen är inte laddad än */ }
+  }
+
+  function endIntro() {
+    if (introDone) return;
+    introDone = true;
+    splashDone = true;
+    cancelAnimationFrame(splashRaf);
+    clearHop();
+    $("#splash").hidden = true;
+    $("#welcome").hidden = true;
+    $("#start").hidden = false;
+    map.easeTo({ center: [10, 25], zoom: 1.4, duration: 600 });
+  }
+
+  // Efter startbilden: välkomstskärm för den som inte är inloggad och inte redan valt, annars direkt till start
+  async function finishSplash() {
+    if (splashDone) return;
+    splashDone = true;
+    cancelAnimationFrame(splashRaf);
+    await Promise.race([acctReady, sleep(2500)]); // startbilden ligger kvar tills vi vet om inloggning behövs
+    if (Cloud().enabled && acct.signedIn) store.set("wc.welcomed", "google");
+    $("#splash").hidden = true;
+    if (Cloud().enabled && !acct.signedIn && !store.get("wc.welcomed")) {
+      $("#welcome").hidden = false;
+      $("#btnWelcomeGoogle").focus();
+    } else endIntro();
+  }
+
+  $("#btnWelcomeAnon").addEventListener("click", () => { store.set("wc.welcomed", "anon"); endIntro(); });
+  $("#btnWelcomeGoogle").addEventListener("click", async () => {
+    const btn = $("#btnWelcomeGoogle"), msg = $("#welcomeMsg");
+    btn.disabled = true;
+    msg.textContent = "";
+    try {
+      acct = await Cloud().signInGoogle();
+      renderAcct();
+      store.set("wc.welcomed", "google");
+      endIntro();
+      await syncStats();
+      await loadFriends();
+    } catch (e) {
+      console.warn(e);
+      const c = e && e.code;
+      msg.textContent = c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request" ? ""
+        : c === "auth/popup-blocked" ? "Webbläsaren blockerade popup-fönstret. Tillåt popups och försök igen."
+        : c === "auth/unauthorized-domain" ? "Den här adressen är inte godkänd för inloggning."
+        : "Inloggningen misslyckades. Du kan spela anonymt och logga in senare.";
+      btn.disabled = false;
+    }
+  });
+
+  function runSplash() {
+    $("#start").hidden = true;
+    $("#splash").hidden = false;
+    $("#splash").addEventListener("click", finishSplash);
+    setTimeout(finishSplash, 20000); // nödutgång om kartan aldrig laddas
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const begin = () => {
+      if (splashDone) return;
+      map.resize(); // säkerställ rätt storlek innan vi räknar ut vyn
+      // Vyn anpassas efter städerna som besöks (kartan kan inte visa hela världen på en smal, hög telefonskärm)
+      const route = SPLASH_CITIES.slice(0, SPLASH_HOPS + 1);
+      const b = new maplibregl.LngLatBounds([route[0][1], route[0][2]], [route[0][1], route[0][2]]);
+      route.forEach((c) => b.extend([c[1], c[2]]));
+      map.fitBounds(b, { padding: { top: 110, bottom: 270, left: 52, right: 52 }, duration: 0, maxZoom: 3.4 });
+      const el = document.createElement("div");
+      el.className = "hopdot";
+      el.innerHTML = '<span class="ring"></span><span class="core"></span><span class="hoplbl"></span>';
+      const first = SPLASH_CITIES[0];
+      hopMarker = new maplibregl.Marker({ element: el, anchor: "center" }).setLngLat([first[1], first[2]]).addTo(map);
+      const lbl = el.querySelector(".hoplbl");
+      const dots = [...document.querySelectorAll("#splash .splash-dots span")];
+      let key = "";
+      const arrive = (id, name) => { // visa ring + namn (startar om animationen)
+        if (key === id) return;
+        key = id;
+        lbl.textContent = name;
+        el.classList.remove("arrived");
+        void el.offsetWidth;
+        el.classList.add("arrived");
+      };
+      const hopping = () => { if (key !== "hop") { key = "hop"; el.classList.remove("arrived"); } };
+      if (reduce) { arrive("0", first[0]); setTimeout(finishSplash, 1800); return; }
+
+      const total = HOLD_MS + SPLASH_HOPS * (HOP_MS + HOLD_MS), t0 = performance.now();
+      // båge mellan två städer: kvadratisk Bézier med kontrollpunkten lyft norrut
+      const arc = (a, b, t) => {
+        const mx = (a[1] + b[1]) / 2, my = (a[2] + b[2]) / 2 + Math.hypot(b[1] - a[1], b[2] - a[2]) * 0.3, u = 1 - t;
+        return [u * u * a[1] + 2 * u * t * mx + t * t * b[1], u * u * a[2] + 2 * u * t * my + t * t * b[2]];
+      };
+      const frame = (now) => {
+        if (splashDone) return;
+        const el0 = now - t0;
+        if (el0 >= total) { finishSplash(); return; }
+        if (el0 < HOLD_MS) { arrive("0", first[0]); dots.forEach((d, j) => d.classList.toggle("on", j === 0)); }
+        else {
+          const rel = el0 - HOLD_MS, k = Math.floor(rel / (HOP_MS + HOLD_MS)), r = rel - k * (HOP_MS + HOLD_MS);
+          const a = SPLASH_CITIES[k], b = SPLASH_CITIES[k + 1];
+          dots.forEach((d, j) => d.classList.toggle("on", j === Math.min(k, dots.length - 1)));
+          if (r < HOP_MS) {
+            hopping();
+            const t = r / HOP_MS, e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            const pts = [];
+            for (let s = 0; s <= 24; s++) pts.push(arc(a, b, (e * s) / 24));
+            overlay([{ type: "Feature", properties: { kind: "trail" }, geometry: { type: "LineString", coordinates: pts } }]);
+            map.setPaintProperty("trail", "line-opacity", 0.9);
+            hopMarker.setLngLat(arc(a, b, e));
+          } else {
+            const s = (r - HOP_MS) / HOLD_MS;
+            hopMarker.setLngLat([b[1], b[2]]);
+            arrive("a" + k, b[0]);
+            map.setPaintProperty("trail", "line-opacity", 0.9 * (1 - s));
+          }
+        }
+        splashRaf = requestAnimationFrame(frame);
+      };
+      splashRaf = requestAnimationFrame(frame);
+    };
+    if (mapReady) begin(); else map.once("load", begin);
+  }
+  if (!introLinks) runSplash();
+
   /* ---------- Installera som app (PWA) ---------- */
   let installEvent = null;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; $("#btnInstall").hidden = false; });

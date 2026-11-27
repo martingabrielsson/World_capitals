@@ -87,6 +87,31 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .hudtime { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
 .hudtime.low { color: var(--bad); }
 
+/* Startbild och välkomstskärm */
+#splash { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: flex-end;
+  text-align: center; cursor: pointer; padding: 0 24px max(28px, env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(11, 29, 46, 0) 42%, rgba(11, 29, 46, .94) 78%); }
+.splash-title { font-size: 30px; font-weight: 700; line-height: 1.15; }
+.splash-sub { color: var(--muted); margin-top: 6px; }
+.splash-dots { display: flex; justify-content: center; gap: 6px; margin-top: 18px; }
+.splash-dots span { width: 7px; height: 7px; border-radius: 50%; background: #27465f; transition: background .2s; }
+.splash-dots span.on { background: var(--accent); }
+.splash-hint { font-size: 12px; color: #6f8aa3; margin-top: 14px; }
+.hopdot { position: relative; width: 14px; height: 14px; }
+.hopdot .core { position: absolute; inset: 0; border-radius: 50%; background: var(--accent); border: 2px solid #0b1d2e; }
+.hopdot .ring { position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; }
+.hopdot.arrived .ring { animation: hopring .7s ease-out; }
+@keyframes hopring { from { transform: scale(1); opacity: .9; } to { transform: scale(4.5); opacity: 0; } }
+.hoplbl { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); white-space: nowrap; opacity: 0;
+  background: #12293f; border: 1px solid var(--accent); border-radius: 8px; padding: 3px 9px; font-size: 13px; font-weight: 600;
+  transition: opacity .15s; }
+.hopdot.arrived .hoplbl { opacity: 1; }
+#welcome { background: rgba(7, 18, 29, .35); }
+.gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 13px 16px;
+  border-radius: 12px; border: 0; background: #fff; color: #1f1f1f; font: inherit; font-weight: 650; cursor: pointer; }
+.gbtn:disabled { opacity: .6; cursor: default; }
+.perks { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; font-size: 13px; color: var(--muted); }
+
 /* Profil */
 #profile .card h3 { margin: 18px 0 6px; font-size: 14px; color: var(--muted); font-weight: 600; }
 #profile .list { max-height: 26vh; }
