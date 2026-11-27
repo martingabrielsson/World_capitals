@@ -43,7 +43,7 @@ const caps = {};
 for (const f of places.features) {
   const p = f.properties;
   if (p.adm0cap !== 1) continue;
-  (caps[p.adm0_a3] ||= []).push({ name: p.name, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] });
+  (caps[p.adm0_a3] ||= []).push({ name: p.name, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], pop: p.pop_max });
 }
 // Palestine saknas som adm0cap; South Sudan har ADM0_A3 SDS men ort SSD
 const alias = { SDS: "SSD" };
@@ -69,14 +69,19 @@ for (const f of countries.features) {
   const okType = OK_TYPES.test(p.TYPE) || EXTRA.has(name);
   if (!okType || EXCLUDE.has(name)) continue;
   const code = alias[p.ADM0_A3] || p.ADM0_A3;
-  const list = MANUAL[code] ? [{ name: MANUAL[code].name, lon: MANUAL[code].lon, lat: MANUAL[code].lat }] : caps[code];
+  // befolkning (stadens största uppgift) för manuellt valda huvudstäder: sök på namn, annars landets angivna huvudstad
+  const popOf = (name) => {
+    const hit = places.features.find((x) => x.properties.name === name && x.properties.adm0_a3 === code);
+    return hit ? hit.properties.pop_max : ((caps[code] || [{}])[0].pop || 0);
+  };
+  const list = MANUAL[code] ? [{ name: MANUAL[code].name, lon: MANUAL[code].lon, lat: MANUAL[code].lat, pop: popOf(MANUAL[code].name) }] : caps[code];
   if (!list) { skipped.push(name); continue; }
   const pick = MANUAL[code] ? list[0] : CAPITAL_PICK[code] ? list.find((c) => c.name === CAPITAL_PICK[code]) || null : list[0];
   let cap = pick;
   if (!cap && CAPITAL_PICK[code]) {
     // Sucre ligger inte som adm0cap i datan -> hämta ur alla orter
     const hit = places.features.find((x) => x.properties.name === CAPITAL_PICK[code] && x.properties.adm0_a3 === code);
-    if (hit) cap = { name: hit.properties.name, lon: hit.geometry.coordinates[0], lat: hit.geometry.coordinates[1] };
+    if (hit) cap = { name: hit.properties.name, lon: hit.geometry.coordinates[0], lat: hit.geometry.coordinates[1], pop: hit.properties.pop_max };
   }
   if (!cap) { skipped.push(name + " (capital pick)"); continue; }
   out.push({
@@ -88,6 +93,7 @@ for (const f of countries.features) {
       capital: (MANUAL[code] && MANUAL[code].sv) || SV[cap.name] || cap.name,
       capitalEn: cap.name,
       cLon: q(cap.lon), cLat: q(cap.lat),
+      pop: Math.round(cap.pop || 0), // invånare i huvudstaden (Natural Earth pop_max), används för att välja stora städer i duell
       continent: CONT_FIX[code] || CONT[p.CONTINENT] || p.CONTINENT,
       note: NOTES[code] || (MANUAL[code] && MANUAL[code].note) || null,
     },

@@ -686,13 +686,38 @@
     begin({ seed: newSeed(), region: WORLD, mode, n: ids.length, from: "", score: null, cloud: null, review: true, ids });
   });
 
+  // Urval i duell: de största huvudstäderna först, med tyngdpunkt på Europa (85 %) när hela världen är vald.
+  // Ordningen dras med samma seed hos båda spelarna, så ni får identiska frågor.
+  const DUEL_EUROPE_SHARE = 0.85;
+  const DUEL_SIZE_BIAS = 1;
+  function duelOrder(pool, rng, region) {
+    const byCont = {};
+    pool.forEach((f) => (byCont[f.properties.continent] ||= []).push(f));
+    // chansen följer invånarantalet; sänk DUEL_SIZE_BIAS (t.ex. 0.7) för mer variation, höj för tydligare fokus på de största
+    const weight = (f) => Math.pow(Math.max(f.properties.pop || 0, 50000), DUEL_SIZE_BIAS);
+    const others = Object.keys(byCont).filter((c) => c !== "Europa").length || 1;
+    const contWeight = (c) => (region !== WORLD || !byCont.Europa ? 1 : c === "Europa" ? DUEL_EUROPE_SHARE : (1 - DUEL_EUROPE_SHARE) / others);
+    const out = [];
+    for (;;) {
+      const avail = Object.keys(byCont).filter((c) => byCont[c].length);
+      if (!avail.length) break;
+      let r = rng() * avail.reduce((s, c) => s + contWeight(c), 0), cont = avail[avail.length - 1];
+      for (const c of avail) { r -= contWeight(c); if (r <= 0) { cont = c; break; } }
+      const arr = byCont[cont];
+      let t = rng() * arr.reduce((s, f) => s + weight(f), 0), idx = arr.length - 1;
+      for (let i = 0; i < arr.length; i++) { t -= weight(arr[i]); if (t <= 0) { idx = i; break; } }
+      out.push(arr.splice(idx, 1)[0]);
+    }
+    return out;
+  }
+
   function buildRounds(cfg) {
     const rng = mulberry32(xmur3(`${cfg.seed}|${cfg.region}|${cfg.n}`));
     const trivial = (p) => { const c = p.capital.toLowerCase(), n = p.name.toLowerCase(); return c.startsWith(n) || n.startsWith(c); };
     const pool = FEATS.filter((f) => (cfg.region === WORLD || f.properties.continent === cfg.region)
       && !(cfg.mode === "country" && trivial(f.properties)));
     const picks = cfg.ids ? cfg.ids.map((id) => FEAT_BY_ID[id]).filter(Boolean)
-      : shuffle(pool, rng).slice(0, Math.min(cfg.n, pool.length));
+      : (cfg.duel ? duelOrder(pool, rng, cfg.region) : shuffle(pool, rng)).slice(0, Math.min(cfg.n, pool.length));
     return picks.map((f) => {
       const p = f.properties;
       let options = null;
@@ -1560,5 +1585,5 @@
   const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (isIos && !standalone) $("#iosTip").hidden = false;
 
-  window.__wc = { get G() { return G; }, map, km, pointsFor, handleInvite, loadFriends };
+  window.__wc = { get G() { return G; }, map, km, pointsFor, handleInvite, loadFriends, buildRounds };
 })();
