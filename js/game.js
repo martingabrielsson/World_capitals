@@ -1811,6 +1811,38 @@
   }
   if (!introLinks) runSplash();
 
+  /* ---------- Layout: sänk topprad och menyer (iPhone-förval, justerbart i Min profil) ---------- */
+  // Värden i px. Topp = hur mycket toppraden sänks, botten = hur mycket menyerna längst ned sänks (mot kanten).
+  const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
+  const LAYOUT_DEFAULT = IPHONE ? { top: 16, bottom: 6 } : { top: 0, bottom: 0 };
+  function loadLayout() {
+    const t = parseInt(store.get("wc.uiTop"), 10), b = parseInt(store.get("wc.uiBottom"), 10);
+    return { top: Number.isFinite(t) ? t : LAYOUT_DEFAULT.top, bottom: Number.isFinite(b) ? b : LAYOUT_DEFAULT.bottom };
+  }
+  function applyLayout(l) {
+    const root = document.documentElement.style;
+    root.setProperty("--ui-top", l.top + "px");
+    root.setProperty("--ui-bottom", -l.bottom + "px"); // positivt reglage = sänk = mindre avstånd till kanten
+  }
+  function syncLayoutSliders(l) {
+    $("#uiTop").value = l.top; $("#uiTopVal").textContent = l.top + " px";
+    $("#uiBottom").value = l.bottom; $("#uiBottomVal").textContent = l.bottom + " px";
+  }
+  applyLayout(loadLayout());
+  $("#uiTop").addEventListener("input", () => {
+    const l = { ...loadLayout(), top: parseInt($("#uiTop").value, 10) };
+    store.set("wc.uiTop", String(l.top)); applyLayout(l); syncLayoutSliders(l);
+  });
+  $("#uiBottom").addEventListener("input", () => {
+    const l = { ...loadLayout(), bottom: parseInt($("#uiBottom").value, 10) };
+    store.set("wc.uiBottom", String(l.bottom)); applyLayout(l); syncLayoutSliders(l);
+  });
+  $("#uiReset").addEventListener("click", () => {
+    try { localStorage.removeItem("wc.uiTop"); localStorage.removeItem("wc.uiBottom"); } catch { /* ignorera */ }
+    applyLayout(LAYOUT_DEFAULT); syncLayoutSliders(LAYOUT_DEFAULT);
+  });
+  syncLayoutSliders(loadLayout());
+
   /* ---------- Installera som app (PWA) ---------- */
   let installEvent = null;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; $("#btnInstall").hidden = false; });

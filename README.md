@@ -69,6 +69,12 @@ molnet så att det även gäller på en ny enhet när du är inloggad). I alla s
 svaren i spelet sparas inte, och i en duell blir kompisen kvar i rummet). Slutskärmen har en **Huvudmeny**-knapp, och skärmen
 "Du har redan spelat idag" likaså.
 
+## Layout på telefon (iPhone)
+Toppraden (runda och poäng) och menyerna längst ned räknar med iPhones säkra områden (`--sat`/`--sab` i CSS, från `env(safe-area-inset-*)`).
+Eftersom Safari rapporterar dem olika beroende på modell och läge finns två reglage under **Min profil → Layout (telefon)**:
+**Sänk toppraden** och **Sänk menyerna längst ned** (sparas lokalt, `--ui-top`/`--ui-bottom`). iPhone får förvalet 16 px respektive 6 px.
+**Återställ layout** går tillbaka till förvalet.
+
 ## Spelarprofil
 Knappen **👤 Min profil** på startskärmen samlar: visningsnamn (anges en gång och används överallt), rekord per läge,
 repetitionsstatistik och de senaste 50 spelen (med resultat i dueller). Allt ligger lokalt i webbläsaren; med Google-inloggning

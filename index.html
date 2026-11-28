@@ -184,6 +184,16 @@
       <h3>Senaste spelen</h3>
       <ul id="profHistory" class="list"></ul>
 
+      <h3>Layout (telefon)</h3>
+      <p class="tiny" style="text-align:left;margin:0 0 8px">Sänk toppraden (runda och poäng) och menyerna längst ned om de hamnar för högt. Ändringen syns när du lämnar profilen.</p>
+      <label class="field">Sänk toppraden
+        <div class="sliderrow"><input type="range" id="uiTop" min="0" max="80" step="2"><output id="uiTopVal"></output></div>
+      </label>
+      <label class="field">Sänk menyerna längst ned
+        <div class="sliderrow"><input type="range" id="uiBottom" min="0" max="40" step="2"><output id="uiBottomVal"></output></div>
+      </label>
+      <button id="uiReset" class="secondary" type="button">Återställ layout</button>
+
       <h3>Integritet och dina data</h3>
       <p class="tiny" style="text-align:left;margin:0">
         Spelet sparar ditt visningsnamn, dina resultat och rekord, din repetitionsstatistik och dina senaste 50 spel.
