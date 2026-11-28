@@ -1814,7 +1814,7 @@
   /* ---------- Layout: sänk topprad och menyer (iPhone-förval, justerbart i Min profil) ---------- */
   // Värden i px. Topp = hur mycket toppraden sänks, botten = hur mycket menyerna längst ned sänks (mot kanten).
   const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
-  const LAYOUT_DEFAULT = IPHONE ? { top: 8, bottom: 0 } : { top: 0, bottom: 0 };
+  const LAYOUT_DEFAULT = { top: 0, bottom: 0 };
   function loadLayout() {
     const t = parseInt(store.get("wc.uiTop"), 10), b = parseInt(store.get("wc.uiBottom"), 10);
     return { top: Number.isFinite(t) ? t : LAYOUT_DEFAULT.top, bottom: Number.isFinite(b) ? b : LAYOUT_DEFAULT.bottom };
@@ -1843,8 +1843,11 @@
   });
   syncLayoutSliders(loadLayout());
 
-  // Menyraden ska ligga still: dra på den scrollar inte sidan eller korten bakom (iOS Safari)
-  $("#tabbar").addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+  // Sidan scrollar som dokument (som Fickkompassen): när en skärm visas börjar den överst
+  const topObserver = new MutationObserver((muts) => {
+    for (const m of muts) if (!m.target.hidden && !m.target.id.endsWith("Sheet")) window.scrollTo(0, 0);
+  });
+  document.querySelectorAll(".screen").forEach((el) => topObserver.observe(el, { attributes: true, attributeFilter: ["hidden"] }));
 
   /* ---------- Installera som app (PWA) ---------- */
   let installEvent = null;

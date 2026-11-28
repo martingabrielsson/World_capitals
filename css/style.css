@@ -17,15 +17,16 @@
   --ui-bottom: 0px;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+/* Skärmformat som i Fickkompassen: sidan (dokumentet) scrollar, kartan och menyn ligger fasta, höjder i 100dvh */
+html { background: var(--bg); }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--text);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  overflow: hidden; overscroll-behavior: none; } /* sidan i sig ska aldrig scrolla – bara korten inuti (.screen) */
-body { position: fixed; inset: 0; width: 100%; } /* hindrar iOS Safari från att scrolla/studsa sidan, så fasta menyer stannar */
+  overflow-x: hidden; -webkit-text-size-adjust: 100%; }
 #map { position: fixed; inset: 0; }
 [hidden] { display: none !important; }
 
 /* HUD */
-#hud { position: fixed; top: calc(var(--sat) + 12px + var(--ui-top)); left: 10px; right: 10px; z-index: 5;
+#hud { position: fixed; top: calc(var(--sat) + 14px + var(--ui-top)); left: 10px; right: 10px; z-index: 5;
   display: flex; gap: 12px; align-items: center; padding: 8px 14px; max-width: 520px; margin: 0 auto;
   background: rgba(18, 41, 63, .92); border: 1px solid var(--line); border-radius: 999px;
   backdrop-filter: blur(6px); font-size: 15px; }
@@ -36,9 +37,11 @@ body { position: fixed; inset: 0; width: 100%; } /* hindrar iOS Safari från att
 #hud b { color: var(--accent); }
 
 /* Skärmar / kort */
-.screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center;
-  padding: calc(var(--sat) + 16px) 16px calc(var(--sab) * .5 + 16px);
-  background: rgba(7, 18, 29, .55); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.screen { position: relative; z-index: 10; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+  padding: calc(var(--sat) + 16px) 16px calc(var(--sab) + 16px);
+  background: rgba(7, 18, 29, .55); }
+/* fönstren ovanpå startskärmen (Skapa/Joina rum) ligger fast och scrollar för sig */
+#joinSheet, #createSheet { position: fixed; inset: 0; z-index: 30; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .card { width: min(480px, 100%); background: var(--card); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
 h1 { margin: 0 0 4px; font-size: 26px; }
@@ -70,7 +73,7 @@ button.secondary { background: var(--card-2); color: var(--text); border: 1px so
 button:active:not(:disabled) { transform: translateY(1px); }
 
 /* Spelpanel */
-.panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: max(0px, calc(var(--sab) * .35 + 8px + var(--ui-bottom)));
+.panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: max(0px, calc(var(--sab) + 12px + var(--ui-bottom)));
   max-width: 520px; margin: 0 auto; background: rgba(18, 41, 63, .96); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 16px 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
 .panel .q { color: var(--muted); font-size: 14px; }
@@ -101,9 +104,10 @@ button:active:not(:disabled) { transform: translateY(1px); }
 
 /* Meny längst ned: genomskinlig bar på startskärmen */
 /* Layout efter appen Yrvaken: rundad, flytande bar (max 380 px) med lika stora flikar, ikon över text. Här genomskinlig. */
-#start { padding-bottom: calc(84px + var(--sab) * .25); }
-#tabbar { position: fixed; left: 0; right: 0; margin: 0 auto; touch-action: none; -webkit-user-select: none; user-select: none; bottom: max(0px, calc(var(--sab) * .25 + 4px + var(--ui-bottom)));
-  z-index: 12; display: none; width: calc(100% - 28px); max-width: 380px; padding: 0 6px;
+#start { padding-bottom: calc(100px + var(--sab)); } /* plats för menyn, som dock-utrymmet i Fickkompassen */
+#tabbar { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+  bottom: max(0px, calc(var(--sab) + 16px + var(--ui-bottom))); /* som Fickkompassens dock: säkert område + 16 px */
+  display: none; width: min(380px, calc(100vw - 28px)); padding: 0 6px;
   background: rgba(18, 41, 63, .45); border: .5px solid rgba(255, 255, 255, .2); border-radius: 16px;
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
 #start:not([hidden]) ~ #tabbar { display: flex; }
@@ -115,7 +119,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .tab:disabled { opacity: .45; cursor: default; }
 body.sheet #tabbar { display: none !important; }
 #barMsg { position: fixed; left: 50%; transform: translateX(-50%); z-index: 13; max-width: min(340px, calc(100% - 40px));
-  bottom: calc(max(0px, calc(var(--sab) * .25 + 4px + var(--ui-bottom))) + 80px); padding: 8px 14px; border-radius: 12px; text-align: center;
+  bottom: calc(max(0px, calc(var(--sab) + 16px + var(--ui-bottom))) + 80px); padding: 8px 14px; border-radius: 12px; text-align: center;
   font-size: 13px; background: rgba(18, 41, 63, .92); border: .5px solid rgba(255, 255, 255, .2); }
 
 /* Startbild och välkomstskärm */
@@ -199,7 +203,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   background: #0b1d2e; color: #fff; border: 1px solid var(--good); border-radius: 8px; padding: 3px 8px;
   font-size: 13px; font-weight: 600; pointer-events: none; }
 .maplibregl-ctrl-attrib { font-size: 11px; }
-.maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left { margin-top: calc(var(--sat) + 60px + var(--ui-top)); }
+.maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left { margin-top: calc(var(--sat) + 62px + var(--ui-top)); }
 button { touch-action: manipulation; }
 html { -webkit-text-size-adjust: 100%; }
 

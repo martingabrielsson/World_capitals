@@ -70,10 +70,15 @@ svaren i spelet sparas inte, och i en duell blir kompisen kvar i rummet). Slutsk
 "Du har redan spelat idag" likaså.
 
 ## Layout på telefon (iPhone)
-Toppraden (runda och poäng) och menyerna längst ned räknar med iPhones säkra områden (`--sat`/`--sab` i CSS, från `env(safe-area-inset-*)`).
-Eftersom Safari rapporterar dem olika beroende på modell och läge finns två reglage under **Min profil → Layout (telefon)**:
-**Sänk toppraden** och **Sänk menyerna längst ned** (sparas lokalt, `--ui-top`/`--ui-bottom`). iPhone får förvalet 16 px respektive 6 px.
-**Återställ layout** går tillbaka till förvalet.
+Skärmformatet följer samma modell som Fickkompassen (som fungerar bra på iPhone):
+- **Sidan (dokumentet) scrollar**, medan kartan och menyraden ligger fasta. Skärmarna (start, profil, slutskärm m.fl.) ligger i flödet med
+  `min-height: 100dvh`; bara fönstren Skapa/Joina rum ligger fast ovanpå. När en skärm visas hoppar sidan till toppen.
+- **Menyraden** ligger `position: fixed` med `bottom: env(safe-area-inset-bottom) + 16px` och `left: 50%; translateX(-50%)`.
+- **Ingen `viewport-fit=cover`** i viewport-taggen och statusraden är `black` (ogenomskinlig), så innehållet stannar inom iPhones säkra område
+  och hamnar inte under statusraden.
+- Toppraden i spelet ligger `env(safe-area-inset-top) + 14px` från toppen.
+Två reglage under **Min profil → Layout (telefon)** (**Sänk toppraden**, **Sänk menyerna längst ned**) finns kvar för finjustering och
+**Återställ layout** går tillbaka till grundläget.
 
 ## Spelarprofil
 Knappen **👤 Min profil** på startskärmen samlar: visningsnamn (anges en gång och används överallt), rekord per läge,
