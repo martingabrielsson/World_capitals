@@ -189,6 +189,7 @@ if (cfg && cfg.apiKey) {
           ops.push(deleteDoc(doc(db, "boards", `${m}-${r}`, "entries", uid)));
         }
       }
+      ops.push(deleteDoc(doc(db, "boards", "euchoice-europa", "entries", uid)));
       for (const id of weekBoards) ops.push(deleteDoc(doc(db, "boards", String(id), "entries", uid)));
       for (const ref of refs || []) {
         if (ref && ref.k === "c") ops.push(deleteDoc(doc(db, "challenges", String(ref.id), "results", uid)));

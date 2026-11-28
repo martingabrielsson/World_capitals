@@ -47,7 +47,8 @@
     Nordamerika: "nordamerika", Sydamerika: "sydamerika", Oceanien: "oceanien" };
   const boardRef = (kind, region) => ({
     kind: "board", id: `${kind}-${REGION_SLUG[region] || "world"}`,
-    title: `Topplista – ${kind === "survival" ? "överlevnad" : "tidsrace"}, ${region.toLowerCase()}`,
+    title: kind === "euchoice" ? "Topplista – välj huvudstad Europa"
+      : `Topplista – ${kind === "survival" ? "överlevnad" : "tidsrace"}, ${region.toLowerCase()}`,
   });
   const PIN_OK_PTS = 550; // ≥ 550 poäng (ca 300 km) räknas som "klarad" i kartläget
 
@@ -170,7 +171,7 @@
     return `${y}${String(w).padStart(2, "0")}`;
   }
   // Veckolistor jag skickat in till (behövs för att kunna radera dem vid kontoradering)
-  const WEEK_BOARD_RE = /^(survival|race)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)-w\d{6}$/;
+  const WEEK_BOARD_RE = /^(survival|race|euchoice)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)-w\d{6}$/;
   const cleanBoards = (raw) => (Array.isArray(raw) ? [...new Set(raw.filter((x) => typeof x === "string" && WEEK_BOARD_RE.test(x)))] : []).slice(-100);
   function loadBoards() { try { return cleanBoards(JSON.parse(store.get("wc.boards") || "[]")); } catch { return []; } }
   function rememberBoard(id) {
@@ -1509,23 +1510,25 @@
   }
 
   // Skickar in rekordet (om bättre än ditt tidigare) och visar topplistan
-  async function syncBoard() {
+  async function syncBoard(boxSel = "#board", noteSel = "#boardNote") {
     if (!Cloud().enabled) return;
-    const ref = boardRef(G.cfg.survival ? "survival" : "race", G.cfg.region);
+    const eu = G.cfg.variant === "euchoice"; // Välj huvudstad Europa: poäng, bara spel med 10 frågor
+    const ref = eu ? boardRef("euchoice", "Europa") : boardRef(G.cfg.survival ? "survival" : "race", G.cfg.region);
     const score = G.cfg.survival ? G.correct : G.score;
     try {
       if (score > 0) {
         const name = G.name || "Spelare", wid = `${ref.id}-w${weekKey()}`;
         const [all, wk] = await Promise.all([Cloud().submitBoardScore(ref.id, name, score), Cloud().submitBoardScore(wid, name, score)]);
         rememberBoard(wid);
-        $("#boardNote").textContent = all.updated ? "Nytt rekord på topplistan! 🏆" : wk.updated ? "Nytt veckorekord! 🏆"
+        $(noteSel).textContent = all.updated ? "Nytt rekord på topplistan! 🏆" : wk.updated ? "Nytt veckorekord! 🏆"
           : `Ditt bästa på topplistan är ${all.best}.`;
       }
     } catch (e) {
       console.warn("Kunde inte skicka in till topplistan", e);
-      $("#boardNote").textContent = "Kunde inte skicka in resultatet till topplistan.";
+      $(noteSel).textContent = "Kunde inte skicka in resultatet till topplistan.";
     }
-    endUnsub = renderBoard($("#board"), ref);
+    const prevUnsub = endUnsub, u = renderBoard($(boxSel), ref);
+    endUnsub = () => { prevUnsub(); u(); };
   }
 
   // Topplista från startskärmen
@@ -1539,9 +1542,10 @@
   }
   $("#btnBoard").addEventListener("click", () => {
     if (mode === "survival" || mode === "race") showLeaderboard(boardRef(mode, regionSel.value));
+    else if (mode === "euchoice") showLeaderboard(boardRef("euchoice", "Europa"));
   });
   function updateBoardBtn() {
-    $("#btnBoard").hidden = !(Cloud().enabled && !challenge && (mode === "survival" || mode === "race"));
+    $("#btnBoard").hidden = !(Cloud().enabled && !challenge && (mode === "survival" || mode === "race" || mode === "euchoice"));
   }
   cloudReady.then(updateBoardBtn);
 
@@ -1647,6 +1651,7 @@
       ${isBest ? '<p class="res good">Nytt personligt rekord!</p>' : ""}${vs}
       <ul class="list">${rows}</ul>
       <div id="board"></div><p id="boardNote" class="tiny"></p>
+      <div id="board2"></div><p id="boardNote2" class="tiny"></p>
       <button id="btnShare" class="primary" ${Cloud().enabled ? "disabled" : ""}>${G.cfg.score != null || (G.cfg.cloud && G.cfg.cloud.kind === "challenge") ? "Skicka revansch" : "Utmana en kompis"}</button>
       <button id="btnAgain" class="secondary">Huvudmeny</button>`;
     $("#end").hidden = false;
@@ -1659,6 +1664,7 @@
     else {
       if (G.cfg.cloud && G.cfg.cloud.kind === "daily") $("#btnShare").hidden = true;
       syncCloud();
+      if (G.cfg.variant === "euchoice" && G.rounds.length === 10) syncBoard("#board2", "#boardNote2");
     }
     $("#btnAgain").addEventListener("click", toMainMenu);
     $("#btnShare").addEventListener("click", async () => {

@@ -6,7 +6,7 @@ Helt gratis stack: MapLibre GL + Natural Earth (inga kartleverantörer, inga API
 ## Spellägen
 - **📍 Placera på kartan** – klicka där huvudstaden ligger. Poäng efter avstånd (max 1000/fråga).
 - **🔤 Välj huvudstad** – flerval med fyra alternativ.
-- **🏛️ Välj huvudstad Europa** – samma flerval, men bara europeiska huvudstäder (området är låst till Europa). Egna rekord. Kan även spelas som duell via Skapa rum.
+- **🏛️ Välj huvudstad Europa** – samma flerval, men bara europeiska huvudstäder (området är låst till Europa). Egna rekord och **online-topplista** (veckan/alltid, bara spel med 10 frågor; kräver Firebase och uppdaterade regler). Kan även spelas som duell via Skapa rum.
 - **🌍 Gissa landet** – huvudstaden visas, klicka på rätt land på kartan. Rätt = 1000 poäng. Små länder (t.ex. Malta)
   godkänns om du klickar inom 150 km från huvudstaden. Frågor där huvudstaden heter som landet (Monaco, Singapore …) utelämnas.
 - **🗽 Amerikanska stater** – en slumpad stat visas, markera den på kartan (50 stater, utan District of Columbia).
