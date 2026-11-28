@@ -630,6 +630,11 @@
   // iOS Safari: stoppa pinch-zoom av sidan utom på kartan (touch-action räcker inte i alla versioner)
   document.addEventListener("gesturestart", (e) => { if (!(e.target.closest && e.target.closest("#map"))) e.preventDefault(); }, { passive: false });
 
+  // Dator/laptop: pinch på styrplatta (och Ctrl + hjul) zoomar annars hela sidan; tillåt det bara på kartan
+  document.addEventListener("wheel", (e) => { if (e.ctrlKey && !(e.target.closest && e.target.closest("#map"))) e.preventDefault(); }, { passive: false });
+  document.addEventListener("selectstart", (e) => { if (!(e.target.closest && e.target.closest("input, textarea"))) e.preventDefault(); });
+  document.addEventListener("contextmenu", (e) => { if (!(e.target.closest && e.target.closest("#map, input, textarea"))) e.preventDefault(); });
+
   /* Inloggningsruta: Google eller e-post + lösenord. Returnerar kontot, eller null om man avbryter. */
   const loginErr = (e) => {
     const c = e && e.code;
