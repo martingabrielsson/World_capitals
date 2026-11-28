@@ -687,7 +687,7 @@
   const syncDailyTabs = () => { $("#daily").hidden = dailyDone(); $("#tabDailyBoard").hidden = false; };
   function markDailyDone() { store.set("wc.dailyDone", utcDate()); syncDailyTabs(); }
   $("#tabDailyBoard").addEventListener("click", () =>
-    showLeaderboard({ kind: "daily", id: utcDate(), title: "Dagens utmaning " + utcDate() }));
+    showLeaderboard({ kind: "daily", id: utcDate(), title: "Dagens utmaning " + utcDate() + " (Välj huvudstad, Europa)" }));
   // Kollas lokalt direkt och mot molnet efteråt (så att det gäller även på en ny enhet)
   async function checkDailyPlayed() {
     if (!Cloud().enabled || challenge || cloudId) return;
@@ -706,7 +706,7 @@
       if (mine) { markDailyDone(); showBoardOnly(ref, mine.score); btn.disabled = false; return; }
     } catch { /* gå vidare och låt spelaren spela */ }
     btn.disabled = false;
-    begin({ seed: "daily-" + date, region: WORLD, mode: "pin", n: 10, from: "", score: null, cloud: ref });
+    begin({ seed: "daily-" + date, region: "Europa", mode: "choice", n: 10, from: "", score: null, cloud: ref });
   });
 
   /* ---------- Spelet ---------- */

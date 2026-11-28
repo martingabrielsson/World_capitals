@@ -44,7 +44,7 @@ node scripts/dev-server.mjs 5173   # öppna http://localhost:5173
 
 ## Firebase (valfritt, gratis Spark-plan)
 Utan konfiguration fungerar spelet som vanligt (utmaning via seed-länk). Med Firebase får du:
-sparade utmaningar (`?c=ID`) med live-ställning och **Dagens utmaning** med topplista.
+sparade utmaningar (`?c=ID`) med live-ställning och **Dagens utmaning** med topplista. Dagens utmaning är 10 flervalsfrågor (Välj huvudstad) med enbart europeiska huvudstäder, samma frågor för alla.
 
 1. Skapa ett projekt på https://console.firebase.google.com (Analytics behövs inte).
 2. **Build → Authentication → Sign-in method**: aktivera **Anonymous**.
