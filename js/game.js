@@ -584,7 +584,8 @@
       try {
         const parallel = e.k === "survival" || e.k === "race";
         const code = await Cloud().createRoom(
-          { seed: newSeed(), region: e.r, mode: e.k, n: parallel ? 10 : clamp(e.n || 10, 5, 20) }, getName() || "Spelare");
+          { seed: newSeed(), region: e.k === "euchoice" ? "Europa" : e.r, mode: e.k === "euchoice" ? "choice" : e.k,
+            n: parallel ? 10 : clamp(e.n || 10, 5, 20) }, getName() || "Spelare");
         $("#profile").hidden = true;
         openLobby(code);
       } catch (err) { console.warn(err); b.textContent = "Misslyckades"; b.disabled = false; }
@@ -1323,7 +1324,9 @@
         .catch((e) => { console.warn(e); duelError("Kunde inte ladda kartdatan för duellen."); });
       return;
     }
-    begin({ ...base, mode: parseMode(room.mode), n, duel: { code, role, oppName } });
+    // flervalsduell i Europa räknas som läget "Välj huvudstad Europa" (för namn i historiken och rekord)
+    const variant = room.mode === "choice" && base.region === "Europa" ? "euchoice" : undefined;
+    begin({ ...base, mode: parseMode(room.mode), n, variant, duel: { code, role, oppName } });
   }
 
   function clearTimer() { if (G && G.timer) { clearInterval(G.timer); G.timer = null; } }
