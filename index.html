@@ -202,23 +202,40 @@
       <h3>Utmaningar och dueller</h3>
       <ul id="profChallenges" class="list"></ul>
 
-      <h3>Repetition</h3>
-
       <h3>Senaste spelen</h3>
       <ul id="profHistory" class="list"></ul>
 
-      <h3>Integritet och dina data</h3>
-      <p class="tiny" style="text-align:left;margin:0">
-        Spelet sparar ditt visningsnamn, dina resultat och rekord, din repetitionsstatistik och dina senaste 50 spel.
-        Det ligger i din webbläsare. Om du loggar in (Google eller e-post) synkas det till spelets databas (Firebase), men din
-        e-postadress sparas inte där. Namn och poäng på topplistor, i utmaningar och i duell är synliga för andra spelare.
-        Knappen nedan raderar din profil, dina topplisteposter, dina resultat i utmaningar och dagens utmaning samt ditt konto.
-        Resultat i avslutade duellrum kan ligga kvar med ditt visningsnamn.
-      </p>
+      <h3><a href="#" id="linkPrivacy" class="textlink">Integritet och dina data ›</a></h3>
       <button id="btnDelete" class="secondary danger" type="button">Radera mitt konto och mina data</button>
       <p id="profDelMsg" class="tiny"></p>
 
       <button id="btnProfBack" class="primary" type="button">Tillbaka</button>
+    </div>
+  </section>
+
+  <!-- Integritet och dina data -->
+  <section id="privacy" class="screen" hidden>
+    <div class="card">
+      <h1>🔒 Integritet och dina data</h1>
+      <h3>Vad som sparas</h3>
+      <p class="tiny" style="text-align:left;margin:0">
+        Spelet sparar ditt visningsnamn, dina resultat och rekord, din repetitionsstatistik och dina senaste 50 spel.
+        Det ligger i din webbläsare.
+      </p>
+      <h3>Om du loggar in</h3>
+      <p class="tiny" style="text-align:left;margin:0">
+        Om du loggar in (Google eller e-post) synkas det till spelets databas (Firebase), men din e-postadress sparas inte där.
+      </p>
+      <h3>Vad andra kan se</h3>
+      <p class="tiny" style="text-align:left;margin:0">
+        Namn och poäng på topplistor, i utmaningar och i duell är synliga för andra spelare.
+      </p>
+      <h3>Radera dina data</h3>
+      <p class="tiny" style="text-align:left;margin:0">
+        Knappen <b>Radera mitt konto och mina data</b> i Min profil raderar din profil, dina topplisteposter, dina resultat i
+        utmaningar och dagens utmaning samt ditt konto. Resultat i avslutade duellrum kan ligga kvar med ditt visningsnamn.
+      </p>
+      <button id="btnPrivacyBack" class="primary" type="button">Tillbaka</button>
     </div>
   </section>
 

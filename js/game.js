@@ -594,6 +594,10 @@
 
   $("#btnProfile").addEventListener("click", openProfile);
   $("#btnProfBack").addEventListener("click", closeProfile);
+  // Sida om integritet (nås från Min profil)
+  $("#linkPrivacy").addEventListener("click", (e) => { e.preventDefault(); $("#profile").hidden = true; $("#privacy").hidden = false; });
+  $("#btnPrivacyBack").addEventListener("click", () => { $("#privacy").hidden = true; $("#profile").hidden = false; });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#privacy").hidden) $("#btnPrivacyBack").click(); });
   $("#profName").addEventListener("change", () => setName($("#profName").value));
   renderAcct();
 
@@ -1496,7 +1500,7 @@
     }
     setTarget("");
     hideRegions();
-    ["#end", "#panel", "#hud", "#lobby", "#profile"].forEach((s) => { $(s).hidden = true; });
+    ["#end", "#panel", "#hud", "#lobby", "#profile", "#privacy"].forEach((s) => { $(s).hidden = true; });
     ["#hudOpp", "#hudLives", "#hudTime", "#hudBack"].forEach((s) => { $(s).hidden = true; });
     $("#start").hidden = false;
     showBest();

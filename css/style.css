@@ -140,6 +140,8 @@ body.sheet #tabbar { display: none !important; }
   transition: opacity .15s; }
 .hopdot.arrived .hoplbl { opacity: 1; }
 #welcome { background: rgba(7, 18, 29, .35); }
+.textlink { color: var(--accent); text-decoration: underline; font-size: 14px; }
+#privacy h3 { margin-top: 16px; }
 .gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 13px 16px;
   border-radius: 12px; border: 0; background: #fff; color: #1f1f1f; font: inherit; font-weight: 650; cursor: pointer; }
 .gbtn:disabled { opacity: .6; cursor: default; }
