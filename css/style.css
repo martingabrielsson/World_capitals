@@ -9,6 +9,9 @@
   --bad: #ff6b6b;
   --line: #27465f;
   --radius: 16px;
+  /* iPhones säkra områden (notch/Dynamic Island upptill, hemindikator nedtill). 0 på skärmar utan sådana. */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -17,7 +20,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 [hidden] { display: none !important; }
 
 /* HUD */
-#hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px; z-index: 5;
+#hud { position: fixed; top: calc(var(--sat) + 12px); left: 10px; right: 10px; z-index: 5;
   display: flex; gap: 12px; align-items: center; padding: 8px 14px; max-width: 520px; margin: 0 auto;
   background: rgba(18, 41, 63, .92); border: 1px solid var(--line); border-radius: 999px;
   backdrop-filter: blur(6px); font-size: 15px; }
@@ -61,7 +64,7 @@ button.secondary { background: var(--card-2); color: var(--text); border: 1px so
 button:active:not(:disabled) { transform: translateY(1px); }
 
 /* Spelpanel */
-.panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: max(10px, env(safe-area-inset-bottom));
+.panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: max(10px, calc(var(--sab) - 10px));
   max-width: 520px; margin: 0 auto; background: rgba(18, 41, 63, .96); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 16px 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
 .panel .q { color: var(--muted); font-size: 14px; }
@@ -92,8 +95,8 @@ button:active:not(:disabled) { transform: translateY(1px); }
 
 /* Meny längst ned: genomskinlig bar på startskärmen */
 /* Layout efter appen Yrvaken: rundad, flytande bar (max 380 px) med lika stora flikar, ikon över text. Här genomskinlig. */
-#start { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
-#tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(14px, calc(env(safe-area-inset-bottom) + 6px));
+#start { padding-bottom: calc(92px + var(--sab)); }
+#tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(8px, calc(var(--sab) - 16px));
   z-index: 12; display: none; width: calc(100% - 28px); max-width: 380px; padding: 0 6px;
   background: rgba(18, 41, 63, .45); border: .5px solid rgba(255, 255, 255, .2); border-radius: 16px;
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
@@ -106,7 +109,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .tab:disabled { opacity: .45; cursor: default; }
 body.sheet #tabbar { display: none !important; }
 #barMsg { position: fixed; left: 50%; transform: translateX(-50%); z-index: 13; max-width: min(340px, calc(100% - 40px));
-  bottom: calc(max(14px, env(safe-area-inset-bottom) + 6px) + 84px); padding: 8px 14px; border-radius: 12px; text-align: center;
+  bottom: calc(max(8px, calc(var(--sab) - 16px)) + 80px); padding: 8px 14px; border-radius: 12px; text-align: center;
   font-size: 13px; background: rgba(18, 41, 63, .92); border: .5px solid rgba(255, 255, 255, .2); }
 
 /* Startbild och välkomstskärm */
@@ -185,7 +188,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   background: #0b1d2e; color: #fff; border: 1px solid var(--good); border-radius: 8px; padding: 3px 8px;
   font-size: 13px; font-weight: 600; pointer-events: none; }
 .maplibregl-ctrl-attrib { font-size: 11px; }
-.maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left { margin-top: max(58px, calc(env(safe-area-inset-top) + 52px)); }
+.maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left { margin-top: calc(var(--sat) + 60px); }
 button { touch-action: manipulation; }
 html { -webkit-text-size-adjust: 100%; }
 
