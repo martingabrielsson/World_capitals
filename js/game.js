@@ -1814,7 +1814,7 @@
   /* ---------- Layout: sänk topprad och menyer (iPhone-förval, justerbart i Min profil) ---------- */
   // Värden i px. Topp = hur mycket toppraden sänks, botten = hur mycket menyerna längst ned sänks (mot kanten).
   const IPHONE = /iPhone|iPod/.test(navigator.userAgent);
-  const LAYOUT_DEFAULT = IPHONE ? { top: 16, bottom: 6 } : { top: 0, bottom: 0 };
+  const LAYOUT_DEFAULT = IPHONE ? { top: 8, bottom: 0 } : { top: 0, bottom: 0 };
   function loadLayout() {
     const t = parseInt(store.get("wc.uiTop"), 10), b = parseInt(store.get("wc.uiBottom"), 10);
     return { top: Number.isFinite(t) ? t : LAYOUT_DEFAULT.top, bottom: Number.isFinite(b) ? b : LAYOUT_DEFAULT.bottom };
