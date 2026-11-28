@@ -595,8 +595,11 @@
   $("#btnProfile").addEventListener("click", openProfile);
   $("#btnProfBack").addEventListener("click", closeProfile);
   // Sida om integritet (nås från Min profil)
-  $("#linkPrivacy").addEventListener("click", (e) => { e.preventDefault(); $("#profile").hidden = true; $("#privacy").hidden = false; });
-  $("#btnPrivacyBack").addEventListener("click", () => { $("#privacy").hidden = true; $("#profile").hidden = false; });
+  let privacyFrom = "#profile"; // vilken skärm man kom från (Min profil eller inloggningsskärmen)
+  const openPrivacy = (from) => (e) => { e.preventDefault(); privacyFrom = from; $(from).hidden = true; $("#privacy").hidden = false; };
+  $("#linkPrivacy").addEventListener("click", openPrivacy("#profile"));
+  $("#linkPrivacyWelcome").addEventListener("click", openPrivacy("#welcome"));
+  $("#btnPrivacyBack").addEventListener("click", () => { $("#privacy").hidden = true; $(privacyFrom).hidden = false; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#privacy").hidden) $("#btnPrivacyBack").click(); });
   $("#profName").addEventListener("change", () => setName($("#profName").value));
   renderAcct();
