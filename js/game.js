@@ -627,6 +627,9 @@
     }
   });
 
+  // iOS Safari: stoppa pinch-zoom av sidan utom på kartan (touch-action räcker inte i alla versioner)
+  document.addEventListener("gesturestart", (e) => { if (!(e.target.closest && e.target.closest("#map"))) e.preventDefault(); }, { passive: false });
+
   /* Inloggningsruta: Google eller e-post + lösenord. Returnerar kontot, eller null om man avbryter. */
   const loginErr = (e) => {
     const c = e && e.code;

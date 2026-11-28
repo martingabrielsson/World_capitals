@@ -198,6 +198,8 @@ button.danger { border-color: var(--bad); color: var(--bad); }
 .maplibregl-ctrl-attrib { font-size: 11px; }
 .maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left { margin-top: calc(var(--sat) + 62px); }
 button { touch-action: manipulation; }
+/* Ingen pinch-zoom på menyer och paneler (kartan #map behåller sin egen zoom) */
+.screen, #tabbar, #hud, .panel, #splash, #barMsg { touch-action: pan-x pan-y; }
 html { -webkit-text-size-adjust: 100%; }
 
 @media (max-width: 420px) {
