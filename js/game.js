@@ -392,7 +392,8 @@
   const acctMsg = (t) => { $("#profAcctInfo").textContent = t; };
 
   function renderAcct() {
-    $("#btnAcct").textContent = acct.signedIn ? "☁️ Logga ut" : "☁️ Logga in";
+    $("#btnAcct").hidden = acct.signedIn;
+    $("#btnLogout").hidden = !acct.signedIn;
     $("#profAcctInfo").textContent = acct.signedIn
       ? `Inloggad${acct.name ? " som " + acct.name : ""} – profilen synkas mellan enheter.`
       : "Du spelar anonymt. Logga in för att spara profilen och ta med den till andra enheter.";
@@ -686,12 +687,7 @@
     const btn = $("#btnAcct");
     btn.disabled = true;
     try {
-      if (acct.signedIn) {
-        await Cloud().signOutUser();
-        acct = { signedIn: false, name: "" };
-        friends = [];
-        renderAcct();
-      } else {
+      {
         const a = await askLogin();
         if (!a) { btn.disabled = false; return; }
         acct = a;
@@ -708,6 +704,26 @@
       else if (c === "auth/popup-blocked") acctMsg("Webbläsaren blockerade popup-fönstret. Tillåt popups och försök igen.");
       else acctMsg("Inloggningen misslyckades.");
     }
+    btn.disabled = false;
+  });
+
+  // Logga ut från huvudsidan: tillbaka till inloggningsskärmen
+  $("#btnLogout").addEventListener("click", async () => {
+    const btn = $("#btnLogout");
+    btn.disabled = true;
+    try {
+      await Cloud().signOutUser();
+      acct = { signedIn: false, name: "" };
+      friends = [];
+      renderAcct();
+      if (!$("#profile").hidden) $("#profile").hidden = true;
+      $("#start").hidden = true;
+      introDone = false;
+      $("#welcome").hidden = false;
+      $("#welcomeMsg").textContent = "";
+      $("#btnWelcomeGoogle").disabled = false;
+      $("#btnWelcomeGoogle").focus();
+    } catch (e) { console.warn(e); $("#acctInfo").textContent = "Det gick inte att logga ut. Försök igen."; }
     btn.disabled = false;
   });
 
