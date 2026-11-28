@@ -1106,7 +1106,10 @@
       $("#btnConfirm").addEventListener("click", confirmPin);
     } else {
       panel.innerHTML = `${timerHtml}<div class="q">Vilken stad är huvudstad i</div><h2>${esc(p.name)}?</h2>
-        <div class="options">${r.options.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join("")}</div>`;
+        <div class="options fresh">${r.options.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join("")}</div>`;
+      // Hover/tryckmarkering på den nya frågan först när musen/fingret rör sig igen (annars ser förra svaret "valt" ut)
+      const opts = panel.querySelector(".options");
+      opts.addEventListener("pointermove", () => opts.classList.remove("fresh"), { once: true });
       panel.querySelectorAll(".options button").forEach((b) =>
         b.addEventListener("click", () => answerChoice(b.textContent, b)));
     }

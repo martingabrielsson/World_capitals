@@ -82,7 +82,8 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .options button { padding: 12px 8px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--card-2); color: var(--text); font: inherit; cursor: pointer; }
-.options button:hover:not(:disabled) { border-color: var(--accent); }
+@media (hover: hover) { .options:not(.fresh) button:hover:not(:disabled) { border-color: var(--accent); } }
+.options button:focus { outline: none; }
 .options button.right { background: #14553d; border-color: var(--good); }
 .options button.wrong { background: #5a2530; border-color: var(--bad); }
 .options button:disabled { cursor: default; }
