@@ -1843,6 +1843,9 @@
   });
   syncLayoutSliders(loadLayout());
 
+  // Menyraden ska ligga still: dra på den scrollar inte sidan eller korten bakom (iOS Safari)
+  $("#tabbar").addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+
   /* ---------- Installera som app (PWA) ---------- */
   let installEvent = null;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; $("#btnInstall").hidden = false; });

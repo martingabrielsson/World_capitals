@@ -18,7 +18,9 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
-  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden; overscroll-behavior: none; } /* sidan i sig ska aldrig scrolla – bara korten inuti (.screen) */
+body { position: fixed; inset: 0; width: 100%; } /* hindrar iOS Safari från att scrolla/studsa sidan, så fasta menyer stannar */
 #map { position: fixed; inset: 0; }
 [hidden] { display: none !important; }
 
@@ -35,7 +37,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 
 /* Skärmar / kort */
 .screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px;
-  background: rgba(7, 18, 29, .55); overflow: auto; }
+  background: rgba(7, 18, 29, .55); overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .card { width: min(480px, 100%); background: var(--card); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 22px; box-shadow: 0 20px 60px rgba(0, 0, 0, .45); }
 h1 { margin: 0 0 4px; font-size: 26px; }
@@ -99,7 +101,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 /* Meny längst ned: genomskinlig bar på startskärmen */
 /* Layout efter appen Yrvaken: rundad, flytande bar (max 380 px) med lika stora flikar, ikon över text. Här genomskinlig. */
 #start { padding-bottom: calc(92px + var(--sab)); }
-#tabbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(0px, calc(max(8px, calc(var(--sab) - 16px)) + var(--ui-bottom)));
+#tabbar { position: fixed; left: 0; right: 0; margin: 0 auto; touch-action: none; -webkit-user-select: none; user-select: none; bottom: max(0px, calc(max(8px, calc(var(--sab) - 16px)) + var(--ui-bottom)));
   z-index: 12; display: none; width: calc(100% - 28px); max-width: 380px; padding: 0 6px;
   background: rgba(18, 41, 63, .45); border: .5px solid rgba(255, 255, 255, .2); border-radius: 16px;
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
