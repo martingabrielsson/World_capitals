@@ -315,7 +315,6 @@
   function updateStartBtn() {
     startBtn.disabled = !(mapReady && challengeReady);
     $("#btnDaily").disabled = !mapReady;
-    updateReviewBox();
     startBtn.textContent = !mapReady ? "Laddar karta…" : !challengeReady ? "Hämtar utmaning…"
       : challenge ? "Anta utmaningen" : startLabel;
   }
@@ -378,7 +377,6 @@
       ? `${challenge.from} utmanar dig!` + (challenge.score != null ? ` Slå ${challenge.score} poäng.` : "")
       : "Du har fått en utmaning – samma frågor som din kompis.";
     $("#daily").hidden = true;
-    $("#reviewBox").hidden = true;
     setMode(mode);
     updateStartBtn();
   }
@@ -423,7 +421,7 @@
       nameInp.value = name;
       await Cloud().saveProfile({ stats, name, nameAt, bests, history, boards });
       await Cloud().setPublicName(name || "Spelare").catch(() => {});
-      updateReviewBox(); showBest();
+      showBest();
       if (!$("#profile").hidden) renderProfile();
       acctMsg("Synkat ✓");
     } catch (e) {
@@ -470,16 +468,13 @@
     const b = loadBests();
     $("#profBests").innerHTML = BEST_MODES.map((m) =>
       `<div class="stat"><span>${KIND_LABEL[m]}</span><b>${b[m] ? b[m] + (m === "survival" ? " länder" : " p") : "–"}</b></div>`).join("");
-    const st = statsSummary();
-    $("#profReview").textContent = st.missed
-      ? `${st.missed} missade länder · ${st.mastered} behärskade · ${st.due} redo att repeteras` : "Inga missade länder än.";
     const h = loadHistory();
     $("#profHistory").innerHTML = h.length ? h.map(histRow).join("") : "<li><span>Inga spel än.</span></li>";
     renderFriends();
     renderChallenges();
   }
   function openProfile() { $("#start").hidden = true; renderProfile(); $("#profile").hidden = false; }
-  function closeProfile() { $("#profile").hidden = true; $("#start").hidden = false; updateReviewBox(); showBest(); }
+  function closeProfile() { $("#profile").hidden = true; $("#start").hidden = false; showBest(); }
   /* ---------- Kompisar och utmaningshistorik ---------- */
   let friends = []; // [{ uid, name, pid }]
   const boxUnsubs = new Map();
@@ -737,14 +732,6 @@
     btn.disabled = false;
   });
 
-  function updateReviewBox() {
-    const st = statsSummary();
-    $("#btnReview").disabled = !mapReady || st.due === 0;
-    $("#btnReview").textContent = st.due ? `🔁 Repetera missade länder (${st.due})` : "🔁 Repetera missade länder";
-    $("#reviewInfo").textContent = st.missed
-      ? `${st.missed} missade länder · ${st.mastered} behärskade · ${st.due ? st.due + " redo att repeteras" : "inget att repetera just nu 🎉"}`
-      : "Länder du missar sparas här så att du kan öva på dem.";
-  }
   applyChallenge();
   setMode(mode);
 
@@ -804,15 +791,6 @@
 
   /* ---------- Spelet ---------- */
   let G = null;
-
-  $("#btnReview").addEventListener("click", () => {
-    if (!mapReady || !challengeReady) return;
-    const due = dueIds();
-    if (!due.length) return;
-    // de mest försenade först, sedan blandas ordningen
-    const ids = shuffle(due.slice(0, parseInt(roundsSel.value, 10)), mulberry32(xmur3(newSeed())));
-    begin({ seed: newSeed(), region: WORLD, mode, n: ids.length, from: "", score: null, cloud: null, review: true, ids });
-  });
 
   // Urval i duell: de största huvudstäderna först, med tyngdpunkt på Europa (85 %) när hela världen är vald.
   // Ordningen dras med samma seed hos båda spelarna, så ni får identiska frågor.
@@ -1521,7 +1499,6 @@
     ["#end", "#panel", "#hud", "#lobby", "#profile"].forEach((s) => { $(s).hidden = true; });
     ["#hudOpp", "#hudLives", "#hudTime", "#hudBack"].forEach((s) => { $(s).hidden = true; });
     $("#start").hidden = false;
-    updateReviewBox();
     showBest();
     updateBoardBtn();
     map.easeTo({ center: [10, 25], zoom: 1.4, duration: 600 });
