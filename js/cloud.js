@@ -203,7 +203,7 @@ if (cfg && cfg.apiKey) {
     Cloud.deleteMyData = async (refs, weekBoards = []) => {
       const uid = await ensureUser();
       const ops = [];
-      for (const m of ["survival", "race"]) {
+      for (const m of ["survival", "race", "pin", "choice", "country"]) {
         for (const r of ["world", "europa", "asien", "afrika", "nordamerika", "sydamerika", "oceanien"]) {
           ops.push(deleteDoc(doc(db, "boards", `${m}-${r}`, "entries", uid)));
         }

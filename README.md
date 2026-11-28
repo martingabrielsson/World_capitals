@@ -24,6 +24,7 @@ Helt gratis stack: MapLibre GL + Natural Earth (inga kartleverantörer, inga API
 - **⏱️ Tidsrace** – 60 sekunder, flervalsfrågor, 100 poäng per rätt svar, fel svar drar 3 sekunder. Rekord sparas lokalt.
   Överlevnad och tidsrace kan även spelas som duell mot en kompis (se nedan), men inte som sparad utmaning.
   **Online-topplista** (kräver Firebase): en bästa poäng per spelare, per läge och område (`boards/{läge}-{område}/entries/{uid}`).
+  **Placera huvudstaden, Välj huvudstaden och Gissa landet** har också poängtopplistor, per område (`boards/{pin|choice|country}-{område}`), veckan/alltid, bara för egna spel med 10 frågor (inte kompisutmaningar eller dagens). Dueller visar listan men skickar inte in.
   Även **amerikanska stater, svenska landskap och svenska städer** har poängtopplistor (veckan/alltid, bara spel med 10 frågor; `boards/{usa|landskap|stader}-world`).
   Visas efter spelet och via **🏆 Visa topplista** på startskärmen. Poängen räknas i klienten, så fusk är möjligt (reglerna begränsar bara max).
   Land-läget fungerar även i utmaningar, duell och repetition (kräver uppdaterade `firestore.rules` för sparade utmaningar/rum i detta läge).
