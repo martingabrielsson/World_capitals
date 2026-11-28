@@ -18,7 +18,7 @@
   const SCALE_KM = 500; // poängen halveras ungefär var 350:e km
   const MODES = ["pin", "choice", "country"];
   const parseMode = (m) => (MODES.includes(m) ? m : "pin");
-  const MODE_LABEL = { pin: "kartläge", choice: "flervalsläge", country: "land-läge", survival: "överlevnad", race: "tidsrace",
+  const MODE_LABEL = { pin: "kartläge", choice: "flervalsläge", euchoice: "välj huvudstad Europa", country: "land-läge", survival: "överlevnad", race: "tidsrace",
     usa: "amerikanska stater", landskap: "svenska landskap", stader: "svenska städer" };
   // Extra spellägen med egen kartdata: områden man ska markera (kind "area") eller platser man ska placera (kind "point")
   const SWEDEN_VIEW = [[9.5, 54.8], [25, 69.8]];
@@ -109,9 +109,9 @@
   }
 
   /* ---------- Profil: namn, rekord och historik (lokalt, synkas om man loggar in) ---------- */
-  const BEST_MODES = ["pin", "choice", "country", "survival", "race", "usa", "landskap", "stader"];
+  const BEST_MODES = ["pin", "choice", "euchoice", "country", "survival", "race", "usa", "landskap", "stader"];
   const HISTORY_MAX = 50;
-  const KIND_LABEL = { pin: "📍 Placera huvudstad", choice: "🔤 Välj huvudstad", country: "🌍 Gissa landet",
+  const KIND_LABEL = { pin: "📍 Placera huvudstad", choice: "🔤 Välj huvudstad", euchoice: "🏛️ Välj huvudstad Europa", country: "🌍 Gissa landet",
     survival: "❤️ Överlevnad", race: "⏱️ Tidsrace",
     usa: "🗽 Amerikanska stater", landskap: "🌲 Svenska landskap", stader: "🏙️ Svenska städer", daily: "📅 Dagens utmaning", review: "🔁 Repetition" };
   const getName = () => (store.get("wc.name") || "").slice(0, 20);
@@ -183,7 +183,7 @@
   function logGame() {
     const c = G.cfg;
     const kind = c.review ? "review" : c.survival ? "survival" : c.race ? "race"
-      : c.cloud && c.cloud.kind === "daily" ? "daily" : c.mode;
+      : c.cloud && c.cloud.kind === "daily" ? "daily" : c.variant || c.mode;
     const e = { t: Date.now(), k: kind, r: c.region, s: G.score, n: G.results.length };
     if (c.survival || c.race) e.c = G.correct;
     if (c.duel) {
@@ -342,11 +342,15 @@
   nameInp.value = store.get("wc.name") || "";
   nameInp.addEventListener("change", () => setName(nameInp.value));
 
+  let regionBefore = WORLD;
   function setMode(m) {
+    const prev = mode;
     mode = m;
+    if (m === "euchoice" && prev !== "euchoice") { regionBefore = regionSel.value; regionSel.value = "Europa"; }
+    else if (m !== "euchoice" && prev === "euchoice") regionSel.value = regionBefore || WORLD;
     document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === m));
     roundsSel.disabled = !!challenge || m === "survival" || m === "race"; // spelas tills liven/tiden är slut
-    regionSel.disabled = !!challenge || isRegionMode(m); // de nya lägena har egen karta
+    regionSel.disabled = !!challenge || isRegionMode(m) || m === "euchoice"; // egen karta / låst till Europa
     showBest();
     updateBoardBtn();
   }
@@ -851,6 +855,11 @@
         .finally(updateStartBtn);
       return;
     }
+    if (!challenge && mode === "euchoice") {
+      // Välj huvudstad, bara Europa (egna rekord via variant)
+      begin({ seed: newSeed(), region: "Europa", mode: "choice", n: parseInt(roundsSel.value, 10), from: "", score: null, cloud: null, variant: "euchoice" });
+      return;
+    }
     if (!challenge && mode === "race") {
       // flervalsfrågor i 60 sekunder, så många som möjligt
       begin({ seed: newSeed(), region: regionSel.value, mode: "choice", n: 999, from: "", score: null, cloud: null, race: true });
@@ -1178,7 +1187,8 @@
     cMode = m;
     $("#cModeSeg").innerHTML = BEST_MODES.map((x) =>
       `<button type="button" data-cmode="${x}" class="${x === m ? "on" : ""}">${KIND_LABEL[x]}</button>`).join("");
-    $("#cRegion").disabled = isRegionMode(m);          // stater/landskap/städer har egen karta
+    if (m === "euchoice") $("#cRegion").value = "Europa";
+    $("#cRegion").disabled = isRegionMode(m) || m === "euchoice"; // egen karta / låst till Europa
     $("#cRounds").disabled = parallelDuel(m);          // överlevnad och tidsrace spelas tills liven/tiden är slut
   }
   $("#cModeSeg").addEventListener("click", (e) => {
@@ -1210,8 +1220,8 @@
     duelMsg("Skapar rum…");
     try {
       const cfg = {
-        seed: newSeed(), mode: cMode,
-        region: isRegionMode(cMode) ? WORLD : $("#cRegion").value,
+        seed: newSeed(), mode: cMode === "euchoice" ? "choice" : cMode,
+        region: cMode === "euchoice" ? "Europa" : isRegionMode(cMode) ? WORLD : $("#cRegion").value,
         n: parallelDuel(cMode) ? 10 : parseInt($("#cRounds").value, 10),
       };
       setName(nameInp.value);
@@ -1577,7 +1587,7 @@
     const max = G.rounds.length * MAX_PTS;
     const pct = G.score / max;
     const rank = pct > 0.9 ? "Geografimästare 🏆" : pct > 0.7 ? "Kartkunnig 🧭" : pct > 0.45 ? "På god väg 🌱" : "Nybörjare – öva mer! 📚";
-    const key = "wc.best." + G.cfg.mode;
+    const key = "wc.best." + (G.cfg.variant || G.cfg.mode);
     const prev = parseInt(store.get(key) || "0", 10);
     let isBest = !G.cfg.review && !G.cfg.survival && G.score > prev && G.rounds.length === 10;
     if (isBest) store.set(key, String(G.score));
