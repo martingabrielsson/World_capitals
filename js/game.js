@@ -1809,7 +1809,7 @@
     map.easeTo({ center: [10, 25], zoom: 1.4, duration: 600 });
   }
 
-  // Efter startbilden: välkomstskärm för den som inte är inloggad och inte redan valt, annars direkt till start
+  // Efter startbilden: inloggningsskärm för den som inte är inloggad, annars direkt till huvudmenyn
   async function finishSplash() {
     if (splashDone) return;
     splashDone = true;
@@ -1817,7 +1817,7 @@
     await Promise.race([acctReady, sleep(2500)]); // startbilden ligger kvar tills vi vet om inloggning behövs
     if (Cloud().enabled && acct.signedIn) store.set("wc.welcomed", "google");
     $("#splash").hidden = true;
-    if (Cloud().enabled && !acct.signedIn && !store.get("wc.welcomed")) {
+    if (Cloud().enabled && !acct.signedIn) { // utloggad/anonym: alltid via inloggningsskärmen; inloggad: direkt till huvudmenyn
       $("#welcome").hidden = false;
       $("#btnWelcomeGoogle").focus();
     } else endIntro();
