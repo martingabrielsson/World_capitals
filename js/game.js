@@ -45,11 +45,14 @@
   };
   const REGION_SLUG = { [WORLD]: "world", Europa: "europa", Asien: "asien", Afrika: "afrika",
     Nordamerika: "nordamerika", Sydamerika: "sydamerika", Oceanien: "oceanien" };
+  const BOARD_TITLE = { euchoice: "välj huvudstad Europa", usa: "amerikanska stater", landskap: "svenska landskap", stader: "svenska städer" };
   const boardRef = (kind, region) => ({
     kind: "board", id: `${kind}-${REGION_SLUG[region] || "world"}`,
-    title: kind === "euchoice" ? "Topplista – välj huvudstad Europa"
+    title: BOARD_TITLE[kind] ? `Topplista – ${BOARD_TITLE[kind]}`
       : `Topplista – ${kind === "survival" ? "överlevnad" : "tidsrace"}, ${region.toLowerCase()}`,
   });
+  // Lägen med poängtopplista för 10 frågor (utöver överlevnad/tidsrace)
+  const SCORE_BOARDS = ["euchoice", "usa", "landskap", "stader"];
   const PIN_OK_PTS = 550; // ≥ 550 poäng (ca 300 km) räknas som "klarad" i kartläget
 
   /* ---------- Repetition (Leitner-boxar, sparas lokalt) ---------- */
@@ -171,7 +174,7 @@
     return `${y}${String(w).padStart(2, "0")}`;
   }
   // Veckolistor jag skickat in till (behövs för att kunna radera dem vid kontoradering)
-  const WEEK_BOARD_RE = /^(survival|race|euchoice)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)-w\d{6}$/;
+  const WEEK_BOARD_RE = /^(survival|race|euchoice|usa|landskap|stader)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)-w\d{6}$/;
   const cleanBoards = (raw) => (Array.isArray(raw) ? [...new Set(raw.filter((x) => typeof x === "string" && WEEK_BOARD_RE.test(x)))] : []).slice(-100);
   function loadBoards() { try { return cleanBoards(JSON.parse(store.get("wc.boards") || "[]")); } catch { return []; } }
   function rememberBoard(id) {
@@ -1512,8 +1515,9 @@
   // Skickar in rekordet (om bättre än ditt tidigare) och visar topplistan
   async function syncBoard(boxSel = "#board", noteSel = "#boardNote") {
     if (!Cloud().enabled) return;
-    const eu = G.cfg.variant === "euchoice"; // Välj huvudstad Europa: poäng, bara spel med 10 frågor
-    const ref = eu ? boardRef("euchoice", "Europa") : boardRef(G.cfg.survival ? "survival" : "race", G.cfg.region);
+    // Poänglistor (välj huvudstad Europa, USA, landskap, städer): bara spel med 10 frågor
+    const sk = G.cfg.variant === "euchoice" ? "euchoice" : isRegionMode(G.cfg.mode) ? G.cfg.mode : "";
+    const ref = sk ? boardRef(sk, sk === "euchoice" ? "Europa" : WORLD) : boardRef(G.cfg.survival ? "survival" : "race", G.cfg.region);
     const score = G.cfg.survival ? G.correct : G.score;
     try {
       if (score > 0) {
@@ -1542,10 +1546,10 @@
   }
   $("#btnBoard").addEventListener("click", () => {
     if (mode === "survival" || mode === "race") showLeaderboard(boardRef(mode, regionSel.value));
-    else if (mode === "euchoice") showLeaderboard(boardRef("euchoice", "Europa"));
+    else if (SCORE_BOARDS.includes(mode)) showLeaderboard(boardRef(mode, mode === "euchoice" ? "Europa" : WORLD));
   });
   function updateBoardBtn() {
-    $("#btnBoard").hidden = !(Cloud().enabled && !challenge && (mode === "survival" || mode === "race" || mode === "euchoice"));
+    $("#btnBoard").hidden = !(Cloud().enabled && !challenge && (mode === "survival" || mode === "race" || SCORE_BOARDS.includes(mode)));
   }
   cloudReady.then(updateBoardBtn);
 
@@ -1657,7 +1661,7 @@
     $("#end").hidden = false;
     if (G.cfg.duel || G.cfg.review || G.cfg.survival || G.cfg.race || isRegionMode(G.cfg.mode)) {
       $("#btnShare").hidden = true;
-      if (G.cfg.duel || G.cfg.review || isRegionMode(G.cfg.mode)) $("#boardNote").hidden = true;
+      if (G.cfg.duel || G.cfg.review || (isRegionMode(G.cfg.mode) && G.rounds.length !== 10)) $("#boardNote").hidden = true;
       else syncBoard();
       if (G.cfg.duel && G.cfg.duel.parallel) finishParallel();
     }

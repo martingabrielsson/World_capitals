@@ -42,10 +42,10 @@ service cloud.firestore {
 
     // Topplistor för överlevnad och tidsrace: en post per spelare, får bara bli bättre.
     match /boards/{bid}/entries/{uid} {
-      function maxScore() { return bid.matches('^survival-.*') ? 195 : (bid.matches('^euchoice-.*') ? 10000 : 19500); }
+      function maxScore() { return bid.matches('^survival-.*') ? 195 : (bid.matches('^race-.*') ? 19500 : 10000); }
       function validEntry() {
         let d = request.resource.data;
-        return bid.matches('^(survival|race|euchoice)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)(-w[0-9]{6})?$')
+        return bid.matches('^(survival|race|euchoice|usa|landskap|stader)-(world|europa|asien|afrika|nordamerika|sydamerika|oceanien)(-w[0-9]{6})?$')
           && d.keys().hasOnly(['name', 'score', 'updatedAt'])
           && validName(d.name)
           && d.score is int && d.score >= 1 && d.score <= maxScore()
