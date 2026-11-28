@@ -1600,14 +1600,14 @@
   }
 
   // Skickar in rekordet (om bättre än ditt tidigare) och visar topplistan
-  async function syncBoard(boxSel = "#board", noteSel = "#boardNote") {
+  async function syncBoard(boxSel = "#board", noteSel = "#boardNote", readOnly = false) {
     if (!Cloud().enabled) return;
     // Poänglistor (välj huvudstad Europa, USA, landskap, städer): bara spel med 10 frågor
     const sk = G.cfg.variant === "euchoice" ? "euchoice" : isRegionMode(G.cfg.mode) ? G.cfg.mode : "";
     const ref = sk ? boardRef(sk, sk === "euchoice" ? "Europa" : WORLD) : boardRef(G.cfg.survival ? "survival" : "race", G.cfg.region);
     const score = G.cfg.survival ? G.correct : G.score;
     try {
-      if (score > 0) {
+      if (score > 0 && !readOnly) {
         const name = G.name || "Spelare", wid = `${ref.id}-w${weekKey()}`;
         const [all, wk] = await Promise.all([Cloud().submitBoardScore(ref.id, name, score), Cloud().submitBoardScore(wid, name, score)]);
         rememberBoard(wid);
@@ -1748,7 +1748,10 @@
     $("#end").hidden = false;
     if (G.cfg.duel || G.cfg.review || G.cfg.survival || G.cfg.race || isRegionMode(G.cfg.mode)) {
       $("#btnShare").hidden = true;
-      if (G.cfg.duel || G.cfg.review || (isRegionMode(G.cfg.mode) && G.rounds.length !== 10)) $("#boardNote").hidden = true;
+      if (G.cfg.duel && !G.cfg.review && (G.cfg.survival || G.cfg.race || G.cfg.variant === "euchoice" || isRegionMode(G.cfg.mode))) {
+        $("#boardNote").hidden = true;
+        syncBoard("#board", "#boardNote", true); // duellens poäng skickas inte in, men topplistan visas
+      } else if (G.cfg.duel || G.cfg.review || (isRegionMode(G.cfg.mode) && G.rounds.length !== 10)) $("#boardNote").hidden = true;
       else syncBoard();
       if (G.cfg.duel && G.cfg.duel.parallel) finishParallel();
     }
