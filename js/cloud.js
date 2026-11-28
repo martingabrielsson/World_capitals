@@ -13,7 +13,8 @@ if (cfg && cfg.apiKey) {
       import(SDK + "firebase-app.js"), import(SDK + "firebase-auth.js"), import(SDK + "firebase-firestore.js"),
     ]);
     const { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, getDocs, where, documentId, collection, query, orderBy, limit, onSnapshot, serverTimestamp } = fs;
-    const { getAuth, signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithCredential, signOut, deleteUser, reauthenticateWithPopup } = authMod;
+    const { getAuth, signInAnonymously, GoogleAuthProvider, linkWithPopup, signInWithCredential, signOut, deleteUser, reauthenticateWithPopup,
+      EmailAuthProvider, linkWithCredential, signInWithEmailAndPassword, sendPasswordResetEmail, reauthenticateWithCredential } = authMod;
     const app = initializeApp(cfg);
     const auth = getAuth(app);
     const db = getFirestore(app);
@@ -28,7 +29,7 @@ if (cfg && cfg.apiKey) {
       })();
       return userPromise;
     };
-    const userInfo = (u) => ({ signedIn: !!u && !u.isAnonymous, name: (u && u.displayName) || "", uid: u ? u.uid : null });
+    const userInfo = (u) => ({ signedIn: !!u && !u.isAnonymous, name: (u && (u.displayName || u.email)) || "", uid: u ? u.uid : null });
     const resultsPath = (ref) => (ref.kind === "daily" ? ["daily", ref.id, "results"]
       : ref.kind === "board" ? ["boards", ref.id, "entries"] : ["challenges", ref.id, "results"]);
     const randomId = () => {
@@ -158,6 +159,24 @@ if (cfg && cfg.apiKey) {
       return userInfo(auth.currentUser);
     };
 
+    // E-post + lösenord. Nytt konto kopplas till det anonyma kontot (behåller uid och resultat);
+    // inloggning på ett befintligt konto byter till det kontots uid.
+    Cloud.signUpEmail = async (email, password) => {
+      await ensureUser();
+      await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password));
+      Cloud.uid = auth.currentUser.uid;
+      userPromise = Promise.resolve(Cloud.uid);
+      return userInfo(auth.currentUser);
+    };
+    Cloud.signInEmail = async (email, password) => {
+      await ensureUser();
+      await signInWithEmailAndPassword(auth, email, password);
+      Cloud.uid = auth.currentUser.uid;
+      userPromise = Promise.resolve(Cloud.uid);
+      return userInfo(auth.currentUser);
+    };
+    Cloud.resetPassword = (email) => sendPasswordResetEmail(auth, email);
+
     Cloud.signOutUser = async () => {
       await signOut(auth);
       userPromise = null;
@@ -217,7 +236,11 @@ if (cfg && cfg.apiKey) {
         await deleteUser(u);
       } catch (e) {
         if (e.code !== "auth/requires-recent-login") throw e;
-        await reauthenticateWithPopup(u, new GoogleAuthProvider());
+        if (u.providerData.some((p) => p.providerId === "password")) {
+          const pw = window.prompt("För att radera kontot, skriv ditt lösenord:");
+          if (!pw) throw e;
+          await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw));
+        } else await reauthenticateWithPopup(u, new GoogleAuthProvider());
         await deleteUser(u);
       }
       userPromise = null;

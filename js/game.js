@@ -392,7 +392,7 @@
   const acctMsg = (t) => { $("#profAcctInfo").textContent = t; };
 
   function renderAcct() {
-    $("#btnAcct").textContent = acct.signedIn ? "☁️ Logga ut" : "☁️ Logga in med Google";
+    $("#btnAcct").textContent = acct.signedIn ? "☁️ Logga ut" : "☁️ Logga in";
     $("#profAcctInfo").textContent = acct.signedIn
       ? `Inloggad${acct.name ? " som " + acct.name : ""} – profilen synkas mellan enheter.`
       : "Du spelar anonymt. Logga in för att spara profilen och ta med den till andra enheter.";
@@ -542,7 +542,7 @@
       btn.onclick = async () => {
         btn.disabled = true;
         try {
-          if (!acct.signedIn) { acct = await Cloud().signInGoogle(); renderAcct(); await syncStats(); await loadFriends(); }
+          if (!acct.signedIn) { const a = await askLogin(); if (!a) { btn.disabled = false; return; } acct = a; renderAcct(); await syncStats(); await loadFriends(); }
           await Cloud().addFriend(inviteUid);
           await loadFriends();
           msg.textContent = `Du och ${name} är nu kompisar ✓`;
@@ -626,6 +626,62 @@
     }
   });
 
+  /* Inloggningsruta: Google eller e-post + lösenord. Returnerar kontot, eller null om man avbryter. */
+  const loginErr = (e) => {
+    const c = e && e.code;
+    return c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request" ? ""
+      : c === "auth/popup-blocked" ? "Webbläsaren blockerade popup-fönstret. Tillåt popups och försök igen."
+      : c === "auth/unauthorized-domain" ? "Den här adressen är inte godkänd för inloggning."
+      : c === "auth/operation-not-allowed" ? "Den här inloggningsmetoden är inte aktiverad i Firebase Console ännu."
+      : c === "auth/invalid-email" ? "Skriv en giltig e-postadress."
+      : c === "auth/missing-password" ? "Skriv ett lösenord."
+      : c === "auth/weak-password" ? "Lösenordet måste vara minst 6 tecken."
+      : c === "auth/email-already-in-use" || c === "auth/credential-already-in-use" ? "Det finns redan ett konto med den e-postadressen – tryck Logga in."
+      : c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found" ? "Fel e-post eller lösenord."
+      : c === "auth/too-many-requests" ? "För många försök. Vänta en stund och försök igen."
+      : c === "auth/network-request-failed" ? "Ingen uppkoppling. Försök igen."
+      : "Inloggningen misslyckades.";
+  };
+  function askLogin() {
+    return new Promise((resolve) => {
+      const sheet = $("#loginSheet"), msg = $("#loginMsg"), btns = ["#btnLoginGoogle", "#btnLoginIn", "#btnLoginUp", "#btnLoginReset"].map($);
+      const done = (v) => {
+        sheet.hidden = true;
+        document.body.classList.remove("sheet");
+        document.removeEventListener("keydown", onKey);
+        btns.forEach((b) => { b.onclick = null; });
+        $("#btnLoginClose").onclick = null;
+        resolve(v);
+      };
+      const onKey = (e) => { if (e.key === "Escape") done(null); };
+      const run = async (fn) => {
+        const email = $("#loginEmail").value.trim(), pass = $("#loginPass").value;
+        msg.textContent = "";
+        btns.forEach((b) => { b.disabled = true; });
+        try { done(await fn(email, pass)); }
+        catch (e) { console.warn(e); msg.textContent = loginErr(e); }
+        btns.forEach((b) => { b.disabled = false; });
+      };
+      $("#btnLoginGoogle").onclick = () => run(() => Cloud().signInGoogle());
+      $("#btnLoginIn").onclick = () => run((e, p) => Cloud().signInEmail(e, p));
+      $("#btnLoginUp").onclick = () => run((e, p) => Cloud().signUpEmail(e, p));
+      $("#btnLoginReset").onclick = async () => {
+        const email = $("#loginEmail").value.trim();
+        if (!email) { msg.textContent = "Skriv din e-postadress ovan först."; return; }
+        try { await Cloud().resetPassword(email); msg.textContent = "Vi har skickat ett mejl för att välja nytt lösenord (kolla skräpposten)."; }
+        catch (e) { console.warn(e); msg.textContent = loginErr(e); }
+      };
+      $("#btnLoginClose").onclick = () => done(null);
+      document.addEventListener("keydown", onKey);
+      msg.textContent = "";
+      $("#loginPass").value = "";
+      sheet.hidden = false;
+      document.body.classList.add("sheet");
+      $("#loginEmail").focus();
+    });
+  }
+  $("#loginPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btnLoginIn").click(); });
+
   $("#btnAcct").addEventListener("click", async () => {
     const btn = $("#btnAcct");
     btn.disabled = true;
@@ -636,7 +692,9 @@
         friends = [];
         renderAcct();
       } else {
-        acct = await Cloud().signInGoogle();
+        const a = await askLogin();
+        if (!a) { btn.disabled = false; return; }
+        acct = a;
         renderAcct();
         await syncStats();
         await loadFriends();
@@ -1740,6 +1798,16 @@
   }
 
   $("#btnWelcomeAnon").addEventListener("click", () => { store.set("wc.welcomed", "anon"); endIntro(); });
+  $("#btnWelcomeEmail").addEventListener("click", async () => {
+    const a = await askLogin();
+    if (!a) return;
+    acct = a;
+    renderAcct();
+    store.set("wc.welcomed", "login");
+    endIntro();
+    await syncStats();
+    await loadFriends();
+  });
   $("#btnWelcomeGoogle").addEventListener("click", async () => {
     const btn = $("#btnWelcomeGoogle"), msg = $("#welcomeMsg");
     btn.disabled = true;

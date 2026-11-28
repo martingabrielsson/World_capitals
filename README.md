@@ -129,7 +129,8 @@ rätt plats, flerval: fel svar, duell: tiden gick ut) hamnar i en repetitionskö
 fel svar → direkt igen, rätt svar → tillbaka efter 1, 3, 7, 14 och 30 dagar. Knappen **🔁 Repetera missade länder**
 på startskärmen spelar de länder som är dags att repetera (mest försenade först).
 
-**Synk mellan enheter:** inloggning med Google (på **Min profil**) (kopplas till det anonyma kontot, så
+**Inloggning med e-post + lösenord** (ruta med Google, e-post, Skapa konto, Logga in och Glömt lösenord; kräver att Email/Password är aktiverat i Firebase Console, minst 6 tecken, ingen e-postverifiering).
+**Synk mellan enheter:** inloggning med Google eller e-post (på **Min profil**) (kopplas till det anonyma kontot, så
 tidigare resultat behålls). Statistiken sparas då i `users/{uid}` i Firestore och slås ihop med lokala data
 (per land vinner den senast uppdaterade posten). Kräver att Google-inloggning är aktiverad i Firebase Console
 (Authentication → Sign-in method → Google) och att reglerna i `firestore.rules` är publicerade.
