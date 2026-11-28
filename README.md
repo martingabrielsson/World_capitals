@@ -77,8 +77,6 @@ Skärmformatet följer samma modell som Fickkompassen (som fungerar bra på iPho
 - **Ingen `viewport-fit=cover`** i viewport-taggen och statusraden är `black` (ogenomskinlig), så innehållet stannar inom iPhones säkra område
   och hamnar inte under statusraden.
 - Toppraden i spelet ligger `env(safe-area-inset-top) + 14px` från toppen.
-Två reglage under **Min profil → Layout (telefon)** (**Sänk toppraden**, **Sänk menyerna längst ned**) finns kvar för finjustering och
-**Återställ layout** går tillbaka till grundläget.
 
 ## Spelarprofil
 Knappen **👤 Min profil** på startskärmen samlar: visningsnamn (anges en gång och används överallt), rekord per läge,

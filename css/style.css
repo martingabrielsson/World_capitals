@@ -12,9 +12,6 @@
   /* iPhones säkra områden (notch/Dynamic Island upptill, hemindikator nedtill). 0 på skärmar utan sådana. */
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
-  /* egen justering (Min profil → Layout): sänk toppraden och menyerna längst ned */
-  --ui-top: 0px;
-  --ui-bottom: 0px;
 }
 * { box-sizing: border-box; }
 /* Skärmformat som i Fickkompassen: sidan (dokumentet) scrollar, kartan och menyn ligger fasta, höjder i 100dvh */
@@ -26,7 +23,7 @@ body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--bg); 
 [hidden] { display: none !important; }
 
 /* HUD */
-#hud { position: fixed; top: calc(var(--sat) + 14px + var(--ui-top)); left: 10px; right: 10px; z-index: 5;
+#hud { position: fixed; top: calc(var(--sat) + 14px); left: 10px; right: 10px; z-index: 5;
   display: flex; gap: 12px; align-items: center; padding: 8px 14px; max-width: 520px; margin: 0 auto;
   background: rgba(18, 41, 63, .92); border: 1px solid var(--line); border-radius: 999px;
   backdrop-filter: blur(6px); font-size: 15px; }
@@ -73,7 +70,7 @@ button.secondary { background: var(--card-2); color: var(--text); border: 1px so
 button:active:not(:disabled) { transform: translateY(1px); }
 
 /* Spelpanel */
-.panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: max(0px, calc(var(--sab) + 12px + var(--ui-bottom)));
+.panel { position: fixed; z-index: 6; left: 10px; right: 10px; bottom: calc(var(--sab) + 12px);
   max-width: 520px; margin: 0 auto; background: rgba(18, 41, 63, .96); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 16px 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
 .panel .q { color: var(--muted); font-size: 14px; }
@@ -106,7 +103,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 /* Layout efter appen Yrvaken: rundad, flytande bar (max 380 px) med lika stora flikar, ikon över text. Här genomskinlig. */
 #start { padding-bottom: calc(100px + var(--sab)); } /* plats för menyn, som dock-utrymmet i Fickkompassen */
 #tabbar { position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
-  bottom: max(0px, calc(var(--sab) + 16px + var(--ui-bottom))); /* som Fickkompassens dock: säkert område + 16 px */
+  bottom: calc(var(--sab) + 16px); /* som Fickkompassens dock: säkert område + 16 px */
   display: none; width: min(380px, calc(100vw - 28px)); padding: 0 6px;
   background: rgba(18, 41, 63, .45); border: .5px solid rgba(255, 255, 255, .2); border-radius: 16px;
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
@@ -119,7 +116,7 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .tab:disabled { opacity: .45; cursor: default; }
 body.sheet #tabbar { display: none !important; }
 #barMsg { position: fixed; left: 50%; transform: translateX(-50%); z-index: 13; max-width: min(340px, calc(100% - 40px));
-  bottom: calc(max(0px, calc(var(--sab) + 16px + var(--ui-bottom))) + 80px); padding: 8px 14px; border-radius: 12px; text-align: center;
+  bottom: calc(var(--sab) + 16px + 80px); padding: 8px 14px; border-radius: 12px; text-align: center;
   font-size: 13px; background: rgba(18, 41, 63, .92); border: .5px solid rgba(255, 255, 255, .2); }
 
 /* Startbild och välkomstskärm */
@@ -146,11 +143,6 @@ body.sheet #tabbar { display: none !important; }
   border-radius: 12px; border: 0; background: #fff; color: #1f1f1f; font: inherit; font-weight: 650; cursor: pointer; }
 .gbtn:disabled { opacity: .6; cursor: default; }
 .perks { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; font-size: 13px; color: var(--muted); }
-
-/* Layout-reglage */
-.sliderrow { display: flex; align-items: center; gap: 10px; }
-.sliderrow input[type=range] { flex: 1; margin: 0; padding: 0; height: 28px; accent-color: var(--accent); }
-.sliderrow output { min-width: 3.2em; text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; }
 
 /* Profil */
 #profile .card h3 { margin: 18px 0 6px; font-size: 14px; color: var(--muted); font-weight: 600; }
@@ -203,7 +195,7 @@ button.danger { border-color: var(--bad); color: var(--bad); }
   background: #0b1d2e; color: #fff; border: 1px solid var(--good); border-radius: 8px; padding: 3px 8px;
   font-size: 13px; font-weight: 600; pointer-events: none; }
 .maplibregl-ctrl-attrib { font-size: 11px; }
-.maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left { margin-top: calc(var(--sat) + 62px + var(--ui-top)); }
+.maplibregl-ctrl-top-right, .maplibregl-ctrl-top-left { margin-top: calc(var(--sat) + 62px); }
 button { touch-action: manipulation; }
 html { -webkit-text-size-adjust: 100%; }
 
