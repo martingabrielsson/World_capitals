@@ -393,7 +393,7 @@
 
   function renderAcct() {
     $("#btnAcct").hidden = acct.signedIn;
-    $("#btnLogout").hidden = !acct.signedIn;
+    $("#btnLogout").hidden = false; // även anonyma kan gå tillbaka till inloggningsskärmen
     $("#profAcctInfo").textContent = acct.signedIn
       ? `Inloggad${acct.name ? " som " + acct.name : ""} – profilen synkas mellan enheter.`
       : "Du spelar anonymt. Logga in för att spara profilen och ta med den till andra enheter.";
@@ -712,10 +712,12 @@
     const btn = $("#btnLogout");
     btn.disabled = true;
     try {
-      await Cloud().signOutUser();
-      acct = { signedIn: false, name: "" };
-      friends = [];
-      renderAcct();
+      if (acct.signedIn) { // anonyma behåller sin användare (och sina resultat); de går bara tillbaka till inloggningsskärmen
+        await Cloud().signOutUser();
+        acct = { signedIn: false, name: "" };
+        friends = [];
+        renderAcct();
+      }
       if (!$("#profile").hidden) $("#profile").hidden = true;
       $("#start").hidden = true;
       introDone = false;
