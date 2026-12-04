@@ -1543,14 +1543,14 @@
     const fmt = (r) => (surv ? `${r.correct} ${r.correct === 1 ? "land" : "länder"}` : `${r.score} poäng`);
     const waiting = others.filter((o) => !G.duel.finals[o.uid]);
     const rows = [{ name: "Du", me: true, r: G.duel.mine }, ...others.filter((o) => G.duel.finals[o.uid]).map((o) => ({ name: o.name, r: G.duel.finals[o.uid] }))];
-    const table = standingsHtml(rows.map((x) => ({ name: x.name, me: x.me, v: val(x.r), label: fmt(x.r) })));
+    $("#duelBoard").innerHTML = standingsHtml(rows.map((x) => ({ name: x.name, me: x.me, v: val(x.r), label: fmt(x.r) })), waiting);
     if (waiting.length) {
-      el.innerHTML = `⏳ Väntar på att ${esc(joinNames(waiting.map((o) => o.name)))} ska bli klar…${rows.length > 1 ? table : ""}`;
+      el.innerHTML = `⏳ Väntar på att ${esc(joinNames(waiting.map((o) => o.name)))} ska bli klar…`;
       return;
     }
     const res = placeOf(val(G.duel.mine), others.map((o) => val(G.duel.finals[o.uid])));
     if (!G.duel.logged) { G.duel.logged = true; patchHistory(G.histT, { w: res.w }); }
-    el.innerHTML = res.text(esc(G.cfg.duel.oppName), others.length) + table;
+    el.innerHTML = res.text(esc(G.cfg.duel.oppName), others.length);
   }
 
   // Placering: min poäng mot motståndarnas. w = "w" (ensam etta), "d" (delad etta) eller "l".
@@ -1565,12 +1565,15 @@
           : `Du kom på ${place}:e plats av ${n}.`)),
     };
   }
-  function standingsHtml(rows) {
+  // Duellens topplista (alla spelare i rummet), i samma stil som de vanliga topplistorna
+  function standingsHtml(rows, waiting = []) {
     const sorted = [...rows].sort((a, b) => b.v - a.v);
-    return `<ol class="standings">${sorted.map((x) => {
+    const medal = (pl) => (pl === 1 ? "🥇" : pl === 2 ? "🥈" : pl === 3 ? "🥉" : String(pl));
+    return `<h3>🏆 Topplista – duellen</h3><ol class="board">${sorted.map((x) => {
       const pl = sorted.filter((y) => y.v > x.v).length + 1;
-      return `<li class="${x.me ? "me" : ""}"><span>${pl === 1 ? "🥇" : pl === 2 ? "🥈" : pl === 3 ? "🥉" : pl + "."} ${esc(x.name)}${x.left ? " (lämnade)" : ""}</span><b>${esc(x.label)}</b></li>`;
-    }).join("")}</ol>`;
+      return `<li class="${x.me ? "me" : ""}"><span class="rk">${medal(pl)}</span><span class="nm">${esc(x.name)}${x.left ? " (lämnade)" : ""}</span>`
+        + `<span class="pts">${esc(x.label)}</span></li>`;
+    }).join("")}${waiting.map((o) => `<li><span class="rk">⏳</span><span class="nm">${esc(o.name)}</span><span class="pts">spelar…</span></li>`).join("")}</ol>`;
   }
 
   function tryDuelReveal() {
@@ -1808,16 +1811,16 @@
     } else if (G.cfg.duel && !G.cfg.duel.parallel) {
       const others = G.cfg.duel.others, sc = (o) => G.duel.scores[o.uid] || 0;
       const res = placeOf(G.score, others.map(sc));
-      const table = standingsHtml([{ name: "Du", me: true, v: G.score, label: `${G.score} p` },
-        ...others.map((o) => ({ name: o.name, v: sc(o), label: `${sc(o)} p`, left: G.duel.dropped.has(o.uid) }))]);
-      vs = `<div class="vs">${res.text(esc(G.cfg.duel.oppName), others.length)}${table}</div>`;
+      const table = standingsHtml([{ name: "Du", me: true, v: G.score, label: `${G.score}` },
+        ...others.map((o) => ({ name: o.name, v: sc(o), label: `${sc(o)}`, left: G.duel.dropped.has(o.uid) }))]);
+      vs = `<div class="vs">${res.text(esc(G.cfg.duel.oppName), others.length)}</div><div id="duelBoard">${table}</div>`;
     } else if (G.cfg.score != null) {
       const who = G.cfg.from || "din kompis";
       vs = G.score > G.cfg.score ? `<div class="vs">🎉 Du vann mot ${esc(who)}! (${G.score} mot ${G.cfg.score})</div>`
         : G.score === G.cfg.score ? `<div class="vs">🤝 Oavgjort mot ${esc(who)} (${G.score} poäng).</div>`
         : `<div class="vs">😅 ${esc(who)} vann med ${G.cfg.score} mot dina ${G.score}. Dags för revansch?</div>`;
     }
-    if (G.cfg.duel && G.cfg.duel.parallel) vs += '<div class="vs" id="duelVs"></div>';
+    if (G.cfg.duel && G.cfg.duel.parallel) vs += '<div class="vs" id="duelVs"></div><div id="duelBoard"></div>';
     const rows = G.results.map((r) => {
       const detail = G.cfg.mode === "pin" || G.cfg.mode === "stader" ? (r.km == null ? "–" : `${r.km.toLocaleString("sv-SE")} km`) : r.ok ? "✓" : "✗";
       const opp = isRtDuel() && G.cfg.duel.others.length === 1 ? `<span class="opp">${r.opp ?? "–"}</span>` : "";
