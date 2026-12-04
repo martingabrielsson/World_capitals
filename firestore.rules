@@ -182,6 +182,24 @@ service cloud.firestore {
       }
     }
 
+    // Ställning under spelet i parallella lägen (överlevnad/tidsrace): ett dokument per spelare, får skrivas över.
+    match /rooms/{code}/progress/{pid} {
+      function proom() { return get(/databases/$(database)/documents/rooms/$(code)).data; }
+      function pPlayer() { return signedIn() && request.auth.uid in proom().players; }
+      function validProgress() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['uid', 'score', 'correct', 'done', 'updatedAt'])
+          && d.uid == request.auth.uid && pid == request.auth.uid
+          && d.score is int && d.score >= 0 && d.score <= 19500
+          && d.correct is int && d.correct >= 0 && d.correct <= 195
+          && d.done is bool
+          && d.updatedAt == request.time;
+      }
+      allow read: if pPlayer();
+      allow create, update: if pPlayer() && validProgress();
+      allow delete: if false;
+    }
+
     // (finals-regeln ligger i rooms-blocket ovan)
 
     // Dagens utmaning: ett resultat per spelare och dag, max 10 frågor × 1000 poäng.

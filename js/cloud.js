@@ -310,6 +310,14 @@ if (cfg && cfg.apiKey) {
       await setDoc(doc(db, "rooms", code, "finals", uid), { uid, score, correct, createdAt: serverTimestamp() });
     };
 
+    // Ställning under spelets gång i parallella lägen: ett dokument per spelare som skrivs över
+    Cloud.submitProgress = async (code, { score, correct, done }) => {
+      const uid = await ensureUser();
+      await setDoc(doc(db, "rooms", code, "progress", uid), { uid, score, correct, done: !!done, updatedAt: serverTimestamp() });
+    };
+    Cloud.watchProgress = (code, cb, onError) =>
+      onSnapshot(collection(db, "rooms", code, "progress"), (snap) => cb(snap.docs.map((d) => d.data())), onError);
+
     Cloud.watchFinals = (code, cb, onError) =>
       onSnapshot(collection(db, "rooms", code, "finals"), (snap) => cb(snap.docs.map((d) => d.data())), onError);
 

@@ -968,7 +968,7 @@
     if (cfg.duel && !cfg.duel.others) cfg.duel.others = [{ uid: "", name: cfg.duel.oppName }];
     if (cfg.duel && cfg.duel.parallel) {
       // överlevnad/tidsrace i duell: alla spelar samma frågor i egen takt, resultaten jämförs på slutet
-      G.duel = { parallel: true, finals: {}, mine: null, unsub: null };
+      G.duel = { parallel: true, finals: {}, progress: {}, mine: null, unsub: null };
       const others = cfg.duel.others;
       const hud = () => {
         const done = others.filter((o) => G.duel.finals[o.uid]).length;
@@ -976,11 +976,18 @@
         $("#hudOppScore").textContent = others.length === 1 ? (done ? "klar ✓" : "…") : `${done}/${others.length} klara`;
       };
       hud();
-      G.duel.unsub = Cloud().watchFinals(cfg.duel.code, (rows) => {
+      const u1 = Cloud().watchFinals(cfg.duel.code, (rows) => {
         rows.forEach((r) => { if (r.uid !== Cloud().uid) G.duel.finals[r.uid] = r; });
         hud();
+        renderLive();
         updateParallelVs();
       }, () => {});
+      // ställningen under spelet: övriga spelares senaste poäng
+      const u2 = Cloud().watchProgress ? Cloud().watchProgress(cfg.duel.code, (rows) => {
+        rows.forEach((r) => { if (r.uid !== Cloud().uid) G.duel.progress[r.uid] = r; });
+        renderLive();
+      }, () => {}) : () => {};
+      G.duel.unsub = () => { u1(); u2(); };
     } else if (cfg.duel) {
       G.duel = { opp: {}, scores: Object.fromEntries(cfg.duel.others.map((o) => [o.uid, 0])), dropped: new Set(),
         pending: null, unsub: null, waitTimer: null };
@@ -1019,6 +1026,7 @@
     G.results.push({ name: p.name, capital: p.capital, pts, ok, picked: text });
     recordResult(p.id, ok);
     if (ok) G.correct++; else G.raceEnd -= RACE_PENALTY * 1000;
+    if (G.cfg.duel && G.cfg.duel.parallel) pushProgress();
     document.querySelectorAll(".options button").forEach((b) => {
       b.disabled = true;
       if (b.textContent === p.capital) b.classList.add("right");
@@ -1096,7 +1104,9 @@
       $("#btnConfirm").addEventListener("click", confirmPin);
     } else {
       panel.innerHTML = `${timerHtml}<div class="q">Vilken stad är huvudstad i</div><h2>${esc(p.name)}?</h2>
-        <div class="options fresh">${r.options.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join("")}</div>`;
+        <div class="options fresh">${r.options.map((o, k) => `<button data-k="${k}">${esc(o)}</button>`).join("")}</div>
+        ${G.cfg.duel && G.cfg.duel.parallel ? '<div class="livebd" id="liveBd"></div>' : ""}`;
+      renderLive();
       // Hover/tryckmarkering på den nya frågan först när musen/fingret rör sig igen (annars ser förra svaret "valt" ut)
       const opts = panel.querySelector(".options");
       opts.addEventListener("pointermove", () => opts.classList.remove("fresh"), { once: true });
@@ -1144,7 +1154,9 @@
     const oppLL = oppLLs.length ? oppLLs : null;
     const last = G.i === G.rounds.length - 1 || (G.cfg.survival && G.lives <= 0);
     // under duell: ställningen hittills efter varje fråga
-    const live = opps && isRtDuel() ? `<div class="livebd">${standingsHtml([{ name: "Du", me: true, v: G.score, label: `${G.score}` },
+    if (G.cfg.duel && G.cfg.duel.parallel) pushProgress(); // överlevnad i duell: skicka min ställning
+    const live = G.cfg.duel && G.cfg.duel.parallel ? '<div class="livebd" id="liveBd"></div>'
+      : opps && isRtDuel() ? `<div class="livebd">${standingsHtml([{ name: "Du", me: true, v: G.score, label: `${G.score}` },
       ...G.cfg.duel.others.map((o) => ({ name: o.name, v: G.duel.scores[o.uid] || 0, label: `${G.duel.scores[o.uid] || 0}`, left: G.duel.dropped.has(o.uid) }))],
     [], "Ställning")}</div>` : "";
     $("#panel").innerHTML = `<div class="q">${p.kicker ? esc(p.kicker) : "Huvudstad i " + esc(p.name)}</div><h2>${esc(p.capital ?? p.name)}</h2>
@@ -1152,6 +1164,7 @@
       <button id="btnNext" class="primary">${last ? "Se resultat" : "Nästa →"}</button>`;
     $("#btnNext").addEventListener("click", advance);
     $("#btnNext").focus();
+    renderLive();
     if (guessLL || oppLL) {
       const pts2 = [guessLL, ...(oppLL || [])].filter(Boolean);
       const lines = pts2.map((ll) =>
@@ -1537,6 +1550,7 @@
   function finishParallel() {
     G.duel.mine = { score: G.score, correct: G.correct };
     Cloud().submitFinal(G.cfg.duel.code, G.duel.mine).catch((e) => console.warn("Kunde inte skicka slutresultat", e));
+    pushProgress();
     updateParallelVs();
   }
   function updateParallelVs() {
@@ -1555,6 +1569,35 @@
     const res = placeOf(val(G.duel.mine), others.map((o) => val(G.duel.finals[o.uid])));
     if (!G.duel.logged) { G.duel.logged = true; patchHistory(G.histT, { w: res.w }); }
     el.innerHTML = res.text(esc(G.cfg.duel.oppName), others.length);
+  }
+
+  // Ställning under spelets gång i överlevnad/tidsrace (duell): min poäng nu + andras senast skickade
+  function renderLive() {
+    const el = $("#liveBd");
+    if (!el || !G || !G.duel || !G.duel.parallel) return;
+    const surv = !!G.cfg.survival;
+    const val = (r) => (surv ? r.correct * 1e6 + r.score : r.score);
+    const fmt = (r, done) => (surv ? `${r.correct} ${r.correct === 1 ? "land" : "länder"}` : `${r.score} p`) + (done ? " ✓" : "");
+    const me = { score: G.score, correct: G.correct };
+    const rows = [{ name: "Du", me: true, v: val(me), label: fmt(me, G.phase === "done") },
+      ...G.cfg.duel.others.map((o) => {
+        const r = G.duel.finals[o.uid] || G.duel.progress[o.uid] || { score: 0, correct: 0 };
+        return { name: o.name, v: val(r), label: fmt(r, !!(G.duel.finals[o.uid] || r.done)) };
+      })];
+    el.innerHTML = standingsHtml(rows, [], "Ställning");
+  }
+  // Skickar min ställning (högst en gång per sekund, sista värdet kommer alltid fram)
+  function pushProgress() {
+    const d = G && G.duel;
+    if (!d || !d.parallel || !Cloud().submitProgress) return;
+    renderLive();
+    if (d.progT) { d.progDirty = true; return; }
+    const send = () => {
+      d.progDirty = false;
+      Cloud().submitProgress(G.cfg.duel.code, { score: G.score, correct: G.correct, done: G.phase === "done" }).catch(() => {});
+      d.progT = setTimeout(() => { d.progT = null; if (d.progDirty) send(); }, 1000);
+    };
+    send();
   }
 
   // Placering: min poäng mot motståndarnas. w = "w" (ensam etta), "d" (delad etta) eller "l".
