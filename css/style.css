@@ -92,6 +92,10 @@ button:active:not(:disabled) { transform: translateY(1px); }
 .score-big { font-size: 44px; font-weight: 800; color: var(--accent); line-height: 1.1; }
 .vs { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--card-2); }
 #duelBoard { margin: 6px 0 4px; }
+/* ställning i spelpanelen under duell (kompakt) */
+.livebd { margin: 6px 0 8px; }
+.livebd h3 { margin: 4px 0 2px; font-size: 13px; }
+.livebd ol.board li { padding-top: 3px; padding-bottom: 3px; font-size: 14px; }
 #lobbyPlayers { margin: 4px 0 8px; }
 .list { margin: 14px 0; padding: 0; list-style: none; max-height: 34vh; overflow: auto;
   border-top: 1px solid var(--line); }

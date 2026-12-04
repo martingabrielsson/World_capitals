@@ -1143,8 +1143,12 @@
       .map((o) => { const ll = [o.lng, o.lat]; addMarker(pinEl("opp", o.name), ll); return ll; });
     const oppLL = oppLLs.length ? oppLLs : null;
     const last = G.i === G.rounds.length - 1 || (G.cfg.survival && G.lives <= 0);
+    // under duell: ställningen hittills efter varje fråga
+    const live = opps && isRtDuel() ? `<div class="livebd">${standingsHtml([{ name: "Du", me: true, v: G.score, label: `${G.score}` },
+      ...G.cfg.duel.others.map((o) => ({ name: o.name, v: G.duel.scores[o.uid] || 0, label: `${G.duel.scores[o.uid] || 0}`, left: G.duel.dropped.has(o.uid) }))],
+    [], "Ställning")}</div>` : "";
     $("#panel").innerHTML = `<div class="q">${p.kicker ? esc(p.kicker) : "Huvudstad i " + esc(p.name)}</div><h2>${esc(p.capital ?? p.name)}</h2>
-      <p class="res">${html}</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ""}
+      <p class="res">${html}</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ""}${live}
       <button id="btnNext" class="primary">${last ? "Se resultat" : "Nästa →"}</button>`;
     $("#btnNext").addEventListener("click", advance);
     $("#btnNext").focus();
@@ -1566,10 +1570,10 @@
     };
   }
   // Duellens topplista (alla spelare i rummet), i samma stil som de vanliga topplistorna
-  function standingsHtml(rows, waiting = []) {
+  function standingsHtml(rows, waiting = [], title = "🏆 Topplista – duellen") {
     const sorted = [...rows].sort((a, b) => b.v - a.v);
     const medal = (pl) => (pl === 1 ? "🥇" : pl === 2 ? "🥈" : pl === 3 ? "🥉" : String(pl));
-    return `<h3>🏆 Topplista – duellen</h3><ol class="board">${sorted.map((x) => {
+    return `<h3>${esc(title)}</h3><ol class="board">${sorted.map((x) => {
       const pl = sorted.filter((y) => y.v > x.v).length + 1;
       return `<li class="${x.me ? "me" : ""}"><span class="rk">${medal(pl)}</span><span class="nm">${esc(x.name)}${x.left ? " (lämnade)" : ""}</span>`
         + `<span class="pts">${esc(x.label)}</span></li>`;
