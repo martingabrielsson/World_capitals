@@ -147,7 +147,7 @@
       const x = { t: Math.round(e.t), k: e.k, r: REGIONS.includes(e.r) ? e.r : WORLD,
         s: Math.max(0, Math.min(1e6, Math.round(Number(e.s) || 0))), n: Math.max(0, Math.min(999, Math.round(Number(e.n) || 0))) };
       if (Number.isFinite(e.c)) x.c = Math.max(0, Math.min(999, Math.round(e.c)));
-      if (typeof e.o === "string") x.o = e.o.slice(0, 20);
+      if (typeof e.o === "string") x.o = e.o.slice(0, 60);
       if (e.w === "w" || e.w === "l" || e.w === "d") x.w = e.w;
       if (e.ref && (e.ref.k === "c" || e.ref.k === "d") && typeof e.ref.id === "string" && e.ref.id.length <= 24) x.ref = { k: e.ref.k, id: e.ref.id };
       out.push(x);
@@ -191,8 +191,8 @@
     const e = { t: Date.now(), k: kind, r: c.region, s: G.score, n: G.results.length };
     if (c.survival || c.race) e.c = G.correct;
     if (c.duel) {
-      e.o = c.duel.oppName;
-      if (!c.duel.parallel && !G.abandoned) { const o = G.duel.oppScore; e.w = G.score > o ? "w" : G.score === o ? "d" : "l"; }
+      e.o = String(c.duel.oppName).slice(0, 60);
+      if (!c.duel.parallel) e.w = placeOf(G.score, c.duel.others.map((o) => G.duel.scores[o.uid] || 0)).w;
     }
     if (c.cloud) e.ref = { k: c.cloud.kind === "daily" ? "d" : "c", id: c.cloud.id };
     G.histT = e.t;
@@ -965,26 +965,31 @@
     updateLives();
     $("#hudBack").hidden = false; // pil tillbaka till huvudmenyn i alla spel
     $("#hudOpp").hidden = !cfg.duel;
+    if (cfg.duel && !cfg.duel.others) cfg.duel.others = [{ uid: "", name: cfg.duel.oppName }];
     if (cfg.duel && cfg.duel.parallel) {
-      // överlevnad/tidsrace i duell: båda spelar samma frågor i egen takt, resultaten jämförs på slutet
-      G.duel = { parallel: true, oppFinal: null, mine: null, unsub: null };
-      $("#hudOppName").textContent = cfg.duel.oppName;
-      $("#hudOppScore").textContent = "…";
+      // överlevnad/tidsrace i duell: alla spelar samma frågor i egen takt, resultaten jämförs på slutet
+      G.duel = { parallel: true, finals: {}, mine: null, unsub: null };
+      const others = cfg.duel.others;
+      const hud = () => {
+        const done = others.filter((o) => G.duel.finals[o.uid]).length;
+        $("#hudOppName").textContent = others.length === 1 ? others[0].name : "Motståndare";
+        $("#hudOppScore").textContent = others.length === 1 ? (done ? "klar ✓" : "…") : `${done}/${others.length} klara`;
+      };
+      hud();
       G.duel.unsub = Cloud().watchFinals(cfg.duel.code, (rows) => {
-        const o = rows.find((r) => r.uid !== Cloud().uid);
-        if (!o) return;
-        G.duel.oppFinal = o;
-        $("#hudOppScore").textContent = "klar ✓";
+        rows.forEach((r) => { if (r.uid !== Cloud().uid) G.duel.finals[r.uid] = r; });
+        hud();
         updateParallelVs();
       }, () => {});
     } else if (cfg.duel) {
-      G.duel = { opp: {}, oppScore: 0, pending: null, unsub: null, waitTimer: null };
-      $("#hudOppName").textContent = cfg.duel.oppName;
-      $("#hudOppScore").textContent = "0";
+      G.duel = { opp: {}, scores: Object.fromEntries(cfg.duel.others.map((o) => [o.uid, 0])), dropped: new Set(),
+        pending: null, unsub: null, waitTimer: null };
+      renderOppHud();
       G.duel.unsub = Cloud().watchAnswers(cfg.duel.code, (rows) => {
         const me = Cloud().uid;
-        rows.forEach((r) => { if (r.uid !== me) G.duel.opp[r.i] = r; });
+        rows.forEach((r) => { if (r.uid !== me) (G.duel.opp[r.i] ||= {})[r.uid] = r; });
         tryDuelReveal();
+        updateWaitText();
       }, () => duelError("Tappade kontakten med rummet."));
     }
     nextRound();
@@ -1124,18 +1129,19 @@
     $("#btnConfirm").disabled = false;
   });
 
-  function reveal(p, html, pts, guessLL, opp) {
+  function reveal(p, html, pts, guessLL, opps) {
     G.phase = "reveal";
     G.score += pts;
     $("#hudScore").textContent = G.score;
-    if (opp) {
-      G.duel.oppScore += opp.pts;
-      $("#hudOppScore").textContent = G.duel.oppScore;
+    if (opps) {
+      opps.forEach((o) => { G.duel.scores[o.uid] = (G.duel.scores[o.uid] || 0) + o.pts; });
+      renderOppHud();
     }
     const truth = [p.cLon, p.cLat];
     addMarker(pinEl("truth", p.capital ?? p.name), truth);
-    const oppLL = opp && typeof opp.lng === "number" && typeof opp.lat === "number" ? [opp.lng, opp.lat] : null;
-    if (oppLL) addMarker(pinEl("opp", G.cfg.duel.oppName), oppLL);
+    const oppLLs = (opps || []).filter((o) => typeof o.lng === "number" && typeof o.lat === "number")
+      .map((o) => { const ll = [o.lng, o.lat]; addMarker(pinEl("opp", o.name), ll); return ll; });
+    const oppLL = oppLLs.length ? oppLLs : null;
     const last = G.i === G.rounds.length - 1 || (G.cfg.survival && G.lives <= 0);
     $("#panel").innerHTML = `<div class="q">${p.kicker ? esc(p.kicker) : "Huvudstad i " + esc(p.name)}</div><h2>${esc(p.capital ?? p.name)}</h2>
       <p class="res">${html}</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ""}
@@ -1143,11 +1149,12 @@
     $("#btnNext").addEventListener("click", advance);
     $("#btnNext").focus();
     if (guessLL || oppLL) {
-      const lines = [guessLL, oppLL].filter(Boolean).map((ll) =>
+      const pts2 = [guessLL, ...(oppLL || [])].filter(Boolean);
+      const lines = pts2.map((ll) =>
         ({ type: "Feature", properties: { kind: "link" }, geometry: { type: "LineString", coordinates: [ll, truth] } }));
       overlay(lines);
       const b = new maplibregl.LngLatBounds(truth, truth);
-      [guessLL, oppLL].filter(Boolean).forEach((ll) => b.extend(ll));
+      pts2.forEach((ll) => b.extend(ll));
       map.fitBounds(b, { padding: PAD, maxZoom: 7, duration: 800 });
     } else if (p.bboxFit) {
       map.fitBounds(p.bboxFit, { padding: PAD, maxZoom: 6, duration: 800 }); // zooma till rätt stat/landskap
@@ -1250,7 +1257,7 @@
     const pre = (params.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
     if (pre) {
       $("#duelCode").value = pre;
-      $("#joinSub").textContent = "Du har blivit inbjuden till en duell! Rumskoden är ifylld – kontrollera ditt namn och joina.";
+      $("#joinSub").textContent = "Du har blivit inbjuden till ett rum! Rumskoden är ifylld – kontrollera ditt namn och joina.";
       openJoin();
     }
   });
@@ -1324,11 +1331,12 @@
       const { room, role } = await Cloud().joinRoom(code, nameOrDefault());
       closeJoin();
       duelMsg("");
-      if (role === "host" && room.status !== "playing") openLobby(code);
-      else startDuelGame(code, room, role);
+      if (room.status === "playing") startDuelGame(code, room, role);
+      else openLobby(code, role === "host");
     } catch (e) {
       console.warn(e);
-      duelMsg(e && e.message === "full" ? "Rummet är redan fullt."
+      duelMsg(e && e.message === "full" ? `Rummet är fullt (max ${Cloud().ROOM_MAX || 5} spelare).`
+        : e && e.message === "started" ? "Spelet i rummet har redan startat."
         : e && e.message === "not-found" ? "Hittade inget rum med den koden." : "Kunde inte gå med i rummet.");
     }
     btn.disabled = false;
@@ -1350,20 +1358,47 @@
   $("#duelCode").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btnDuelJoin").click(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#joinSheet").hidden) closeJoin(); });
 
-  function openLobby(code) {
+  // Spelarna i ett rum, värden först: [{ uid, name }]
+  const roomPlayers = (room) => {
+    const p = room.players || {};
+    return Object.keys(p).map((uid) => ({ uid, name: String(p[uid] || "Spelare").slice(0, 20) }))
+      .sort((a, b) => (a.uid === room.hostUid ? -1 : b.uid === room.hostUid ? 1 : a.name.localeCompare(b.name, "sv")));
+  };
+  const joinNames = (names) => (names.length <= 1 ? names.join("")
+    : names.slice(0, -1).join(", ") + " och " + names[names.length - 1]);
+
+  // Lobby: värden ser vilka som anslutit och startar spelet; gäster väntar på att värden startar
+  function openLobby(code, isHost = true) {
     $("#start").hidden = true;
     const u = new URL(location.href);
     u.search = ""; u.searchParams.set("room", code);
     const link = u.toString();
+    const max = Cloud().ROOM_MAX || 5;
     $("#lobbyCard").innerHTML = `<h1>⚔️ Duell</h1>
-      <p class="sub">Be din kompis skriva in rumskoden – eller skicka länken.</p>
+      <p class="sub">${isHost ? `Be dina kompisar (upp till ${max - 1} st) skriva in rumskoden – eller skicka länken.`
+        : "Du är med i rummet. Spelet börjar när värden startar."}</p>
       <div class="roomcode">${esc(code)}</div>
-      <p class="tiny" id="lobbyStatus">Väntar på att kompisen ska gå med…</p>
-      <button id="btnLobbyShare" class="primary">Skicka inbjudan</button>
-      <button id="btnLobbyCancel" class="secondary">Avbryt</button>`;
+      <ul class="list" id="lobbyPlayers"></ul>
+      <p class="tiny" id="lobbyStatus">${isHost ? "Väntar på att kompisar ska gå med…" : "Väntar på att värden ska starta…"}</p>
+      ${isHost ? '<button id="btnLobbyStart" class="primary" disabled>Starta spelet</button>' : ""}
+      <button id="btnLobbyShare" class="${isHost ? "secondary" : "primary"}">Skicka inbjudan</button>
+      <button id="btnLobbyCancel" class="secondary">${isHost ? "Avbryt" : "Lämna rummet"}</button>`;
     $("#lobby").hidden = false;
     let unsub = () => {};
     $("#btnLobbyCancel").addEventListener("click", () => { unsub(); location.href = location.pathname; });
+    if (isHost) {
+      $("#btnLobbyStart").addEventListener("click", async () => {
+        const btn = $("#btnLobbyStart");
+        btn.disabled = true;
+        $("#lobbyStatus").textContent = "Startar…";
+        try { await Cloud().startRoom(code); } // rummets lyssnare startar spelet för alla
+        catch (e) {
+          console.warn(e);
+          $("#lobbyStatus").textContent = "Kunde inte starta. Har du publicerat de senaste reglerna i Firestore?";
+          btn.disabled = false;
+        }
+      });
+    }
     $("#btnLobbyShare").addEventListener("click", async () => {
       const text = `Duell i världens huvudstäder! Rumskod: ${code}`;
       try { if (navigator.share) { await navigator.share({ title: "Världens huvudstäder", text, url: link }); return; } }
@@ -1373,12 +1408,26 @@
     });
     unsub = Cloud().watchRoom(code, (room) => {
       if (!room) return;
-      if (room.status === "playing" && room.guestUid) { unsub(); startDuelGame(code, room, "host"); }
+      if (room.status === "playing") { unsub(); startDuelGame(code, room, isHost ? "host" : "guest"); return; }
+      const ps = roomPlayers(room), me = Cloud().uid;
+      $("#lobbyPlayers").innerHTML = ps.map((p) => `<li><span>${p.uid === room.hostUid ? "👑 " : "👤 "}${esc(p.name)}${p.uid === me ? " (du)" : ""}</span>`
+        + `<span class="tiny">${p.uid === room.hostUid ? "värd" : "ansluten"}</span></li>`).join("");
+      if (isHost) {
+        $("#btnLobbyStart").disabled = ps.length < 2;
+        $("#btnLobbyStart").textContent = ps.length < 2 ? "Starta spelet" : `Starta spelet (${ps.length} spelare)`;
+        $("#lobbyStatus").textContent = ps.length < 2 ? "Väntar på att kompisar ska gå med…"
+          : ps.length >= max ? "Rummet är fullt – starta när ni är redo." : "Starta när alla som ska vara med har anslutit.";
+      }
     }, () => { $("#lobbyStatus").textContent = "Tappade kontakten med rummet."; });
   }
 
   function startDuelGame(code, room, role) {
-    const oppName = String((role === "host" ? room.guestName : room.hostName) || "Kompisen").slice(0, 20);
+    const me = Cloud().uid;
+    // gamla tvåspelarrum (hostUid/guestUid) fungerar också
+    const ps = room.players ? roomPlayers(room)
+      : [{ uid: room.hostUid, name: room.hostName || "Värd" }, { uid: room.guestUid, name: room.guestName || "Gäst" }].filter((p) => p.uid);
+    const others = ps.filter((p) => p.uid !== me);
+    const oppName = joinNames(others.map((p) => p.name)).slice(0, 60) || "Kompisen";
     const base = {
       seed: String(room.seed).slice(0, 24),
       region: REGIONS.includes(room.region) ? room.region : WORLD,
@@ -1386,7 +1435,7 @@
     };
     if (room.mode === "survival" || room.mode === "race") {
       // samma frågor för båda, alla länder i området, var och en i egen takt
-      const duel = { code, role, oppName, parallel: true };
+      const duel = { code, role, oppName, others, parallel: true };
       begin(room.mode === "survival"
         ? { ...base, mode: "pin", n: 999, survival: true, duel }
         : { ...base, mode: "choice", n: 999, race: true, duel });
@@ -1396,13 +1445,13 @@
     if (isRegionMode(room.mode)) {
       // stater/landskap/städer: kartdata laddas först, sedan startar duellen
       ensureRegionData(room.mode)
-        .then(() => begin({ ...base, region: WORLD, mode: room.mode, n, duel: { code, role, oppName } }))
+        .then(() => begin({ ...base, region: WORLD, mode: room.mode, n, duel: { code, role, oppName, others } }))
         .catch((e) => { console.warn(e); duelError("Kunde inte ladda kartdatan för duellen."); });
       return;
     }
     // flervalsduell i Europa räknas som läget "Välj huvudstad Europa" (för namn i historiken och rekord)
     const variant = room.mode === "choice" && base.region === "Europa" ? "euchoice" : undefined;
-    begin({ ...base, mode: parseMode(room.mode), n, variant, duel: { code, role, oppName } });
+    begin({ ...base, mode: parseMode(room.mode), n, variant, duel: { code, role, oppName, others } });
   }
 
   function clearTimer() { if (G && G.timer) { clearInterval(G.timer); G.timer = null; } }
@@ -1441,16 +1490,43 @@
       console.warn(e);
       duelError("Kunde inte skicka ditt svar.");
     });
-    $("#panel").innerHTML = `<div class="q">Svar skickat ✓</div><h2>Väntar på ${esc(G.cfg.duel.oppName)}…</h2>
-      <p class="hint">Facit visas när ni båda har svarat.</p><div id="waitExtra"></div>`;
+    const many = G.cfg.duel.others.length > 1;
+    $("#panel").innerHTML = `<div class="q">Svar skickat ✓</div><h2 id="waitWho">Väntar…</h2>
+      <p class="hint">Facit visas när ${many ? "alla" : "ni båda"} har svarat.</p><div id="waitExtra"></div>`;
+    updateWaitText();
     clearTimeout(d.waitTimer);
     d.waitTimer = setTimeout(() => {
       const el = $("#waitExtra");
       if (!el || G.phase !== "wait") return;
-      el.innerHTML = '<button id="btnAbandon" class="secondary">Kompisen svarar inte – avsluta duellen</button>';
-      $("#btnAbandon").addEventListener("click", () => { G.abandoned = true; finish(); });
+      const names = joinNames(missingPlayers().map((o) => o.name));
+      el.innerHTML = `<button id="btnAbandon" class="secondary">${esc(names)} svarar inte – fortsätt utan ${many ? "dem" : "kompisen"}</button>`;
+      $("#btnAbandon").addEventListener("click", () => {
+        missingPlayers().forEach((o) => G.duel.dropped.add(o.uid)); // väntar inte på dem fler gånger
+        tryDuelReveal();
+      });
     }, DUEL_WAIT_MAX * 1000);
     tryDuelReveal();
+  }
+
+  // Motståndare som inte svarat på aktuell fråga (och inte lämnat)
+  function missingPlayers() {
+    const d = G && G.duel;
+    if (!d || !d.pending) return [];
+    const got = d.opp[d.pending.i] || {};
+    return G.cfg.duel.others.filter((o) => !d.dropped.has(o.uid) && !got[o.uid]);
+  }
+  function updateWaitText() {
+    const el = $("#waitWho");
+    if (!el || !G || G.phase !== "wait") return;
+    el.textContent = `Väntar på ${joinNames(missingPlayers().map((o) => o.name))}…`;
+  }
+  // HUD under duell: motståndaren (eller den bästa av flera) och poängen
+  function renderOppHud() {
+    if (!G || !G.duel || G.duel.parallel) return;
+    const others = G.cfg.duel.others;
+    const top = others.reduce((a, o) => ((G.duel.scores[o.uid] || 0) > (G.duel.scores[a.uid] || 0) ? o : a), others[0]);
+    $("#hudOppName").textContent = others.length === 1 ? top.name : `🥇 ${top.name}`;
+    $("#hudOppScore").textContent = G.duel.scores[top.uid] || 0;
   }
 
   // Skickar mitt slutresultat och visar jämförelsen när kompisen också är klar
@@ -1462,27 +1538,53 @@
   function updateParallelVs() {
     const el = $("#duelVs");
     if (!el || !G || G.phase !== "done" || !G.duel || !G.duel.mine) return;
-    const who = esc(G.cfg.duel.oppName), m = G.duel.mine, o = G.duel.oppFinal;
-    if (!o) { el.innerHTML = `⏳ Väntar på att ${who} ska bli klar…`; return; }
-    const surv = !!G.cfg.survival;
-    const a = surv ? m.correct * 1e6 + m.score : m.score, b = surv ? o.correct * 1e6 + o.score : o.score;
+    const surv = !!G.cfg.survival, others = G.cfg.duel.others;
+    const val = (r) => (surv ? r.correct * 1e6 + r.score : r.score);
     const fmt = (r) => (surv ? `${r.correct} ${r.correct === 1 ? "land" : "länder"}` : `${r.score} poäng`);
-    if (!G.duel.logged) { G.duel.logged = true; patchHistory(G.histT, { w: a > b ? "w" : a === b ? "d" : "l" }); }
-    el.innerHTML = (a > b ? `🏆 Du vann duellen mot ${who}!` : a === b ? `🤝 Oavgjort mot ${who}.` : `😅 ${who} vann.`)
-      + `<br>Du: <b>${fmt(m)}</b> · ${who}: <b>${fmt(o)}</b>`;
+    const waiting = others.filter((o) => !G.duel.finals[o.uid]);
+    const rows = [{ name: "Du", me: true, r: G.duel.mine }, ...others.filter((o) => G.duel.finals[o.uid]).map((o) => ({ name: o.name, r: G.duel.finals[o.uid] }))];
+    const table = standingsHtml(rows.map((x) => ({ name: x.name, me: x.me, v: val(x.r), label: fmt(x.r) })));
+    if (waiting.length) {
+      el.innerHTML = `⏳ Väntar på att ${esc(joinNames(waiting.map((o) => o.name)))} ska bli klar…${rows.length > 1 ? table : ""}`;
+      return;
+    }
+    const res = placeOf(val(G.duel.mine), others.map((o) => val(G.duel.finals[o.uid])));
+    if (!G.duel.logged) { G.duel.logged = true; patchHistory(G.histT, { w: res.w }); }
+    el.innerHTML = res.text(esc(G.cfg.duel.oppName), others.length) + table;
+  }
+
+  // Placering: min poäng mot motståndarnas. w = "w" (ensam etta), "d" (delad etta) eller "l".
+  function placeOf(mine, opps) {
+    const better = opps.filter((v) => v > mine).length, same = opps.filter((v) => v === mine).length;
+    const w = better ? "l" : same ? "d" : "w", place = better + 1, n = opps.length + 1;
+    return {
+      w, place,
+      text: (who, k) => (k === 1
+        ? (w === "w" ? `🏆 Du vann duellen mot ${who}!` : w === "d" ? `🤝 Oavgjort mot ${who}.` : `😅 ${who} vann.`)
+        : (w === "w" ? `🏆 Du vann! Bäst av ${n} spelare.` : w === "d" ? `🤝 Delad förstaplats av ${n} spelare.`
+          : `Du kom på ${place}:e plats av ${n}.`)),
+    };
+  }
+  function standingsHtml(rows) {
+    const sorted = [...rows].sort((a, b) => b.v - a.v);
+    return `<ol class="standings">${sorted.map((x) => {
+      const pl = sorted.filter((y) => y.v > x.v).length + 1;
+      return `<li class="${x.me ? "me" : ""}"><span>${pl === 1 ? "🥇" : pl === 2 ? "🥈" : pl === 3 ? "🥉" : pl + "."} ${esc(x.name)}${x.left ? " (lämnade)" : ""}</span><b>${esc(x.label)}</b></li>`;
+    }).join("")}</ol>`;
   }
 
   function tryDuelReveal() {
     const d = G && G.duel;
     if (!d || !d.pending || G.phase !== "wait") return;
-    const opp = d.opp[d.pending.i];
-    if (!opp) return;
-    const pd = d.pending;
+    if (missingPlayers().length) return;
+    const pd = d.pending, got = d.opp[pd.i] || {};
     d.pending = null;
     clearTimeout(d.waitTimer);
-    if (G.results[pd.i]) G.results[pd.i].opp = opp.pts;
-    const oppLine = `<br>${esc(G.cfg.duel.oppName)}: <b>+${Number(opp.pts) || 0}</b> poäng`;
-    reveal(pd.p, pd.html + oppLine, pd.pts, pd.guessLL, { ...opp, pts: Number(opp.pts) || 0 });
+    const opps = G.cfg.duel.others.filter((o) => got[o.uid])
+      .map((o) => ({ ...got[o.uid], uid: o.uid, name: o.name, pts: Number(got[o.uid].pts) || 0 }));
+    if (G.results[pd.i] && opps.length === 1) G.results[pd.i].opp = opps[0].pts;
+    const oppLine = opps.map((o) => `<br>${esc(o.name)}: <b>+${o.pts}</b> poäng`).join("");
+    reveal(pd.p, pd.html + oppLine, pd.pts, pd.guessLL, opps);
   }
 
   /* ---------- Slutskärm ---------- */
@@ -1703,12 +1805,12 @@
       title = "Repetition klar 🔁";
       vs = `<div class="vs">Du klarade <b>${ok}</b> av ${G.results.length}. ` +
         (left ? `${left} länder återstår att repetera.` : "Inget mer att repetera just nu 🎉") + "</div>";
-    } else if (G.cfg.duel) {
-      const o = G.duel.oppScore, who = esc(G.cfg.duel.oppName);
-      vs = G.abandoned ? `<div class="vs">⚠️ Duellen avbröts – ${who} svarade inte. Du: ${G.score}, ${who}: ${o}.</div>`
-        : G.score > o ? `<div class="vs">🏆 Du vann duellen mot ${who}! (${G.score} mot ${o})</div>`
-        : G.score === o ? `<div class="vs">🤝 Oavgjort mot ${who} (${G.score} poäng).</div>`
-        : `<div class="vs">😅 ${who} vann med ${o} mot dina ${G.score}. Revansch?</div>`;
+    } else if (G.cfg.duel && !G.cfg.duel.parallel) {
+      const others = G.cfg.duel.others, sc = (o) => G.duel.scores[o.uid] || 0;
+      const res = placeOf(G.score, others.map(sc));
+      const table = standingsHtml([{ name: "Du", me: true, v: G.score, label: `${G.score} p` },
+        ...others.map((o) => ({ name: o.name, v: sc(o), label: `${sc(o)} p`, left: G.duel.dropped.has(o.uid) }))]);
+      vs = `<div class="vs">${res.text(esc(G.cfg.duel.oppName), others.length)}${table}</div>`;
     } else if (G.cfg.score != null) {
       const who = G.cfg.from || "din kompis";
       vs = G.score > G.cfg.score ? `<div class="vs">🎉 Du vann mot ${esc(who)}! (${G.score} mot ${G.cfg.score})</div>`
@@ -1718,7 +1820,7 @@
     if (G.cfg.duel && G.cfg.duel.parallel) vs += '<div class="vs" id="duelVs"></div>';
     const rows = G.results.map((r) => {
       const detail = G.cfg.mode === "pin" || G.cfg.mode === "stader" ? (r.km == null ? "–" : `${r.km.toLocaleString("sv-SE")} km`) : r.ok ? "✓" : "✗";
-      const opp = isRtDuel() ? `<span class="opp">${r.opp ?? "–"}</span>` : "";
+      const opp = isRtDuel() && G.cfg.duel.others.length === 1 ? `<span class="opp">${r.opp ?? "–"}</span>` : "";
       return `<li><span>${esc(r.name)}${r.capital ? " – " + esc(r.capital) : ""}</span><span>${detail}</span><span class="pts">${r.pts}</span>${opp}</li>`;
     }).join("");
 

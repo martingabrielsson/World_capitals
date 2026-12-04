@@ -91,6 +91,11 @@ button:active:not(:disabled) { transform: translateY(1px); }
 /* Slutskärm */
 .score-big { font-size: 44px; font-weight: 800; color: var(--accent); line-height: 1.1; }
 .vs { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--card-2); }
+.standings { list-style: none; margin: 8px 0 0; padding: 0; }
+.standings li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line); }
+.standings li:first-child { border-top: 0; }
+.standings li.me { color: var(--accent); }
+#lobbyPlayers { margin: 4px 0 8px; }
 .list { margin: 14px 0; padding: 0; list-style: none; max-height: 34vh; overflow: auto;
   border-top: 1px solid var(--line); }
 .list li { display: flex; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }

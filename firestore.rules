@@ -102,16 +102,19 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
-    // Realtidsduell: ett rum med två spelare (värd + gäst). Rum kan hämtas med kod men inte listas.
+    // Realtidsduell: ett rum med upp till 5 spelare (värd + gäster i kartan players: uid -> namn).
+    // Rum kan hämtas med kod men inte listas. Värden startar spelet.
     match /rooms/{code} {
       allow get: if signedIn();
       allow list: if false;
       allow create: if signedIn()
         && code.matches('^[A-Z2-9]{5}$')
-        && request.resource.data.keys().hasOnly(['seed', 'region', 'mode', 'n', 'hostUid', 'hostName', 'guestUid', 'guestName', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['seed', 'region', 'mode', 'n', 'hostUid', 'hostName', 'players', 'status', 'createdAt'])
         && request.resource.data.hostUid == request.auth.uid
-        && request.resource.data.guestUid == null
-        && request.resource.data.guestName == ''
+        && request.resource.data.players is map
+        && request.resource.data.players.size() == 1
+        && request.resource.data.players.keys().hasOnly([request.auth.uid])
+        && request.resource.data.players[request.auth.uid] == request.resource.data.hostName
         && request.resource.data.status == 'waiting'
         && request.resource.data.seed is string && request.resource.data.seed.size() <= 24
         && request.resource.data.region in ['Hela världen', 'Europa', 'Asien', 'Afrika', 'Nordamerika', 'Sydamerika', 'Oceanien']
@@ -119,20 +122,26 @@ service cloud.firestore {
         && request.resource.data.n is int && request.resource.data.n >= 5 && request.resource.data.n <= 20
         && validName(request.resource.data.hostName)
         && request.resource.data.createdAt == request.time;
-      // Gäst går med: bara om platsen är ledig, och bara dessa tre fält får ändras.
-      allow update: if signedIn()
-        && resource.data.guestUid == null
-        && request.auth.uid != resource.data.hostUid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guestUid', 'guestName', 'status'])
-        && request.resource.data.guestUid == request.auth.uid
-        && request.resource.data.status == 'playing'
-        && validName(request.resource.data.guestName);
+      // Gäst går med: lägger bara till sig själv i players, så länge rummet väntar och har plats.
+      // Värden startar: ändrar bara status från waiting till playing när minst två är med.
+      allow update: if signedIn() && resource.data.status == 'waiting' && (
+        (request.auth.uid != resource.data.hostUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['players'])
+          && request.resource.data.players.diff(resource.data.players).addedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.players.diff(resource.data.players).changedKeys().size() == 0
+          && request.resource.data.players.diff(resource.data.players).removedKeys().size() == 0
+          && request.resource.data.players.size() <= 5
+          && validName(request.resource.data.players[request.auth.uid]))
+        || (request.auth.uid == resource.data.hostUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status == 'playing'
+          && resource.data.players.size() >= 2));
       allow delete: if false;
 
       match /answers/{aid} {
         function room() { return get(/databases/$(database)/documents/rooms/$(code)).data; }
         function isPlayer() {
-          return signedIn() && (request.auth.uid == room().hostUid || request.auth.uid == room().guestUid);
+          return signedIn() && request.auth.uid in room().players;
         }
         function validAnswer() {
           let d = request.resource.data;
@@ -156,7 +165,7 @@ service cloud.firestore {
       match /finals/{fid} {
         function froom() { return get(/databases/$(database)/documents/rooms/$(code)).data; }
         function fPlayer() {
-          return signedIn() && (request.auth.uid == froom().hostUid || request.auth.uid == froom().guestUid);
+          return signedIn() && request.auth.uid in froom().players;
         }
         function validFinal() {
           let d = request.resource.data;

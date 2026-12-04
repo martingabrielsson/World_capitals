@@ -261,7 +261,7 @@ if (cfg && cfg.apiKey) {
         const code = roomCode();
         try {
           await setDoc(doc(db, "rooms", code), {
-            seed, region, mode, n, hostUid: uid, hostName: name, guestUid: null, guestName: "",
+            seed, region, mode, n, hostUid: uid, hostName: name, players: { [uid]: name },
             status: "waiting", createdAt: serverTimestamp(),
           });
           return code;
@@ -270,18 +270,28 @@ if (cfg && cfg.apiKey) {
       throw lastErr;
     };
 
-    // Går med i ett rum. Returnerar { room, role } eller kastar om rummet saknas/är fullt.
+    // Går med i ett rum (upp till ROOM_MAX spelare). Returnerar { room, role } eller kastar
+    // "not-found", "full" eller "started" (spelet har redan börjat).
+    Cloud.ROOM_MAX = 5;
     Cloud.joinRoom = async (code, name) => {
       const uid = await ensureUser();
       const ref = doc(db, "rooms", code);
       const snap = await getDoc(ref);
       if (!snap.exists()) throw new Error("not-found");
       const r = snap.data();
+      const players = r.players || {};
       if (r.hostUid === uid) return { room: r, role: "host" };
-      if (r.guestUid === uid) return { room: r, role: "guest" };
-      if (r.guestUid) throw new Error("full");
-      await updateDoc(ref, { guestUid: uid, guestName: name, status: "playing" });
-      return { room: { ...r, guestUid: uid, guestName: name, status: "playing" }, role: "guest" };
+      if (players[uid] != null) return { room: r, role: "guest" };
+      if (r.status !== "waiting") throw new Error("started");
+      if (Object.keys(players).length >= Cloud.ROOM_MAX) throw new Error("full");
+      await updateDoc(ref, { [`players.${uid}`]: name });
+      return { room: { ...r, players: { ...players, [uid]: name } }, role: "guest" };
+    };
+
+    // Värden startar spelet när alla som ska vara med har anslutit
+    Cloud.startRoom = async (code) => {
+      await ensureUser();
+      await updateDoc(doc(db, "rooms", code), { status: "playing" });
     };
 
     Cloud.watchRoom = (code, cb, onError) =>

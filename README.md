@@ -138,9 +138,11 @@ tidigare resultat behålls). Statistiken sparas då i `users/{uid}` i Firestore 
 Utloggning lämnar lokal statistik kvar på enheten.
 
 ## Realtidsduell
-Skapa ett rum (startskärmen → **Duell i realtid**), skicka rumskoden eller länken (`?room=KOD`) till en kompis.
-Båda spelar samma frågor samtidigt. Varje fråga har 30 sekunders gräns. När båda har svarat visas facit
-med bådas placeringar och poäng. Datamodell: `rooms/{kod}` med `answers/{uid}_{runda}`.
+Skapa ett rum (**Skapa rum**), skicka rumskoden eller länken (`?room=KOD`) till kompisar. **Upp till 5 spelare** per rum.
+Lobbyn visar vilka som anslutit; **värden startar spelet** när alla som ska vara med är där (minst 2). Därefter kan ingen fler gå med.
+Alla spelar samma frågor samtidigt. Varje fråga har 30 sekunders gräns. När alla har svarat visas facit
+med allas placeringar och poäng. Svarar någon inte kan man efter 45 s fortsätta utan den spelaren. Slutskärmen visar placering och ställning.
+Datamodell: `rooms/{kod}` (fält `players`: uid → namn, `status`: waiting/playing) med `answers/{uid}_{runda}`.
 **Urval i duell:** de största huvudstäderna väljs i första hand (chansen följer invånarantalet, `pop` i kartdatan), och när
 hela världen är vald är 70 % av frågorna från Europa (resten fördelas på övriga världsdelar). Vid ett valt område
 (t.ex. Asien) gäller bara storleksvikten. Samma seed ger samma frågor hos båda spelarna. Justera `DUEL_EUROPE_SHARE` och
